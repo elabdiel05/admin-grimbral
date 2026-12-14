@@ -18,6 +18,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.commands.Commands;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
@@ -109,7 +110,7 @@ public class AdminGrimbralMod implements ModInitializer {
 
         // Protección: Nadie sin OP puede romper bloques dentro del volcán del Drop
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
-            if (!world.isClientSide() && !player.permissions().hasPermission(Commands.LEVEL_GAMEMASTERS) && VolcanoProtectionManager.isProtected(world, pos)) {
+            if (player instanceof ServerPlayer sp && !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(sp.createCommandSourceStack()) && VolcanoProtectionManager.isProtected(world, pos)) {
                 player.sendOverlayMessage(Component.literal("¡No puedes romper los bloques del Volcán Grimbral!").withStyle(ChatFormatting.DARK_RED));
                 return false;
             }
