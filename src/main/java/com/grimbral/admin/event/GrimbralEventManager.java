@@ -147,9 +147,10 @@ public class GrimbralEventManager {
         lastPositions.clear();
         campTicks.clear();
 
-        level.setDayTime(18000L);
-        level.getGameRules().set(GameRules.ADVANCE_TIME, false, level.getServer());
-        level.getServer().setPvpAllowed(true);
+        MinecraftServer srv = level.getServer();
+        srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack().withSuppressedOutput(), "time set midnight");
+        srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack().withSuppressedOutput(), "gamerule pvp true");
+        level.getGameRules().set(GameRules.ADVANCE_TIME, false, srv);
 
         cinematicPulse(level, 1.6F, 45, SoundEvents.WITHER_SPAWN, 0.55F);
         broadcastOverlay(level.getServer(), Component.literal("☠ LA PURGA HA COMENZADO (" + minutes + " MIN) — NO TE ESCONDAS ☠")
