@@ -7,6 +7,8 @@ import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -256,7 +258,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
     }
 
     private void spawnVisualLightning(ServerLevel level, double x, double y, double z) {
-        LightningBolt bolt = (LightningBolt) EntityType.byString("minecraft:lightning_bolt").map(t -> t.create(level, EntitySpawnReason.EVENT)).orElse(null);
+        EntityType<?> boltType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("lightning_bolt"));`n        LightningBolt bolt = boltType != null ? (LightningBolt) boltType.create(level, EntitySpawnReason.EVENT) : null;
         if (bolt != null) {
             bolt.setPos(x, y, z);
             bolt.setVisualOnly(true);
