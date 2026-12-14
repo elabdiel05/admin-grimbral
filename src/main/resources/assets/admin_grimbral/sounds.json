@@ -1,0 +1,14 @@
+{
+  "drop_rumble": {
+    "subtitle": "subtitles.admin_grimbral.drop_rumble",
+    "sounds": [{ "name": "admin_grimbral:drop_rumble", "stream": false }]
+  },
+  "drop_scream": {
+    "subtitle": "subtitles.admin_grimbral.drop_scream",
+    "sounds": [{ "name": "admin_grimbral:drop_scream", "stream": false }]
+  },
+  "drop_open": {
+    "subtitle": "subtitles.admin_grimbral.drop_open",
+    "sounds": [{ "name": "admin_grimbral:drop_open", "stream": false }]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "itemGroup.admin_grimbral.main": "Admin Grimbral",
+  "item.admin_grimbral.tp_compass": "Brújula de Invocación Grimbral",
+  "item.admin_grimbral.heal_wand": "Varita de Restauración",
+  "item.admin_grimbral.spectral_eye": "Ojo Espectral",
+  "item.admin_grimbral.master_key": "Llave Maestra de Abismo",
+  "item.admin_grimbral.lock_padlock": "Candado Sombrío",
+  "item.admin_grimbral.carry_harness": "Arnés de Carga",
+  "item.admin_grimbral.storm_scepter": "Cetro de Tormenta Concentrada",
+  "block.admin_grimbral.drop_common": "Suministro Grimbral [Común]",
+  "block.admin_grimbral.drop_epic": "Suministro Grimbral [Épico]",
+  "block.admin_grimbral.drop_cursed": "Suministro Grimbral [Maldito]"
+}

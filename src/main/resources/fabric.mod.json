@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "admin_grimbral",
+  "version": "${version}",
+  "name": "Admin Grimbral",
+  "description": "Herramientas de administracion, roleplay y drops de terror para eventos Grimbral (26.3).",
+  "authors": ["FoviStudios"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.grimbral.admin.AdminGrimbralMod"],
+    "client": ["com.grimbral.admin.client.AdminGrimbralClient"]
+  },
+  "mixins": ["admin_grimbral.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
