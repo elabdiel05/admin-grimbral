@@ -2,7 +2,6 @@ package com.grimbral.admin.block;
 
 import com.grimbral.admin.AdminGrimbralMod;
 import com.grimbral.admin.config.DropLootConfig;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -12,8 +11,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -21,8 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-public class GrimbralDropBlock extends BaseEntityBlock {
-    public static final MapCodec<GrimbralDropBlock> CODEC = simpleCodec(p -> new GrimbralDropBlock(p, DropLootConfig.Tier.COMMON));
+public class GrimbralDropBlock extends Block implements EntityBlock {
     private final DropLootConfig.Tier tier;
 
     public GrimbralDropBlock(Properties properties, DropLootConfig.Tier tier) {
@@ -32,16 +30,6 @@ public class GrimbralDropBlock extends BaseEntityBlock {
 
     public DropLootConfig.Tier getTier() {
         return tier;
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
-    public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
     }
 
     @Nullable
@@ -75,6 +63,8 @@ public class GrimbralDropBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, AdminGrimbralMod.DROP_BLOCK_ENTITY, GrimbralDropBlockEntity::tick);
+        return !level.isClientSide() && type == AdminGrimbralMod.DROP_BLOCK_ENTITY
+                ? (lvl, p, st, be) -> GrimbralDropBlockEntity.tick(lvl, p, st, (GrimbralDropBlockEntity) be)
+                : null;
     }
 }
