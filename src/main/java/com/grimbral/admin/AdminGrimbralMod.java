@@ -6,6 +6,9 @@ import com.grimbral.admin.command.GrimbralCommands;
 import com.grimbral.admin.config.DropLootConfig;
 import com.grimbral.admin.item.*;
 import com.grimbral.admin.network.GrimbralNetworking;
+import com.grimbral.admin.util.RoleplayerItemHelper;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.minecraft.world.entity.item.ItemEntity;
 import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -115,6 +118,20 @@ public class AdminGrimbralMod implements ModInitializer {
                 return false;
             }
             return true;
+        });
+
+        // Bloquear tirado de ítems entregados por /roleplayer items sin usar Mixins
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (entity instanceof ItemEntity itemEntity) {
+                ItemStack stack = itemEntity.getItem();
+                if (RoleplayerItemHelper.isRoleplayerLocked(stack)) {
+                    if (itemEntity.getOwner() instanceof ServerPlayer owner) {
+                        owner.getInventory().add(stack.copy());
+                        owner.sendOverlayMessage(Component.literal("No puedes tirar objetos entregados por /roleplayer.").withStyle(ChatFormatting.RED));
+                    }
+                    itemEntity.discard();
+                }
+            }
         });
 
         GrimbralNetworking.registerPayloads();
