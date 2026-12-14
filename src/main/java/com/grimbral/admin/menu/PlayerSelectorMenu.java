@@ -11,7 +11,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,6 +20,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public class PlayerSelectorMenu extends ChestMenu {
@@ -46,21 +47,19 @@ public class PlayerSelectorMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+    public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
         if (slotId >= 0 && slotId < slotTargets.size() && player instanceof ServerPlayer sp) {
             UUID targetId = slotTargets.get(slotId);
             ServerPlayer target = sp.level().getServer().getPlayerList().getPlayer(targetId);
             if (target != null && target != sp) {
                 if (button == 1) {
-                    // Traer jugador hacia el admin
                     ServerLevel dest = (ServerLevel) sp.level();
-                    target.teleportTo(dest, sp.getX(), sp.getY(), sp.getZ(), java.util.Set.of(), sp.getYRot(), sp.getXRot(), false);
+                    target.teleportTo(dest, sp.getX(), sp.getY(), sp.getZ(), Set.of(), sp.getYRot(), sp.getXRot(), false);
                     dest.playSound(null, sp.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.1F);
                     sp.sendOverlayMessage(Component.literal("Invocaste a " + target.getName().getString()).withStyle(ChatFormatting.LIGHT_PURPLE));
                 } else {
-                    // Ir hacia el jugador
                     ServerLevel dest = (ServerLevel) target.level();
-                    sp.teleportTo(dest, target.getX(), target.getY(), target.getZ(), java.util.Set.of(), target.getYRot(), target.getXRot(), false);
+                    sp.teleportTo(dest, target.getX(), target.getY(), target.getZ(), Set.of(), target.getYRot(), target.getXRot(), false);
                     dest.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
                     sp.sendOverlayMessage(Component.literal("Teletransportado a " + target.getName().getString()).withStyle(ChatFormatting.AQUA));
                 }
@@ -68,7 +67,6 @@ public class PlayerSelectorMenu extends ChestMenu {
                 sp.sendOverlayMessage(Component.literal("Ese eres tú mismo.").withStyle(ChatFormatting.GRAY));
             }
             sp.closeContainer();
-            return;
         }
     }
 

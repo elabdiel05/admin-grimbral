@@ -24,9 +24,8 @@ import java.util.List;
 
 public class GrimbralCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // Comando /grimbraldrop
         dispatcher.register(Commands.literal("grimbraldrop")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("spawn")
                         .then(Commands.argument("tier", StringArgumentType.word())
                                 .suggests((ctx, builder) -> {
@@ -65,9 +64,8 @@ public class GrimbralCommands {
                                     return 1;
                                 }))));
 
-        // Comando /roleplayer items [jugador]
         dispatcher.register(Commands.literal("roleplayer")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("items")
                         .executes(ctx -> giveRoleplayerKit(ctx.getSource(), List.of(ctx.getSource().getPlayerOrException())))
                         .then(Commands.argument("target", EntityArgument.players())
