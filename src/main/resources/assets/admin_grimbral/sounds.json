@@ -1,14 +1,20 @@
 {
-  "drop_rumble": {
-    "subtitle": "subtitles.admin_grimbral.drop_rumble",
-    "sounds": [{ "name": "admin_grimbral:drop_rumble", "stream": false }]
-  },
-  "drop_scream": {
-    "subtitle": "subtitles.admin_grimbral.drop_scream",
-    "sounds": [{ "name": "admin_grimbral:drop_scream", "stream": false }]
-  },
-  "drop_open": {
-    "subtitle": "subtitles.admin_grimbral.drop_open",
-    "sounds": [{ "name": "admin_grimbral:drop_open", "stream": false }]
-  }
+  "drop_rumble": { "sounds": [ "minecraft:entity/ender_dragon/growl" ] },
+  "drop_scream": { "sounds": [ "minecraft:entity/wither/spawn" ] },
+  "drop_open": { "sounds": [ "minecraft:block/beacon/activate" ] },
+  "spectral_pulse": { "sounds": [ "minecraft:block/beacon/ambient" ] },
+  "storm_zap": { "sounds": [ "minecraft:entity/lightning_bolt/thunder" ] },
+  "siren_alarm": { "sounds": [ { "name": "admin_grimbral:siren_alarm", "stream": false } ] },
+  "voice_15s": { "sounds": [ { "name": "admin_grimbral:voice_15s", "stream": false } ] },
+  "voice_10": { "sounds": [ { "name": "admin_grimbral:voice_10", "stream": false } ] },
+  "voice_9": { "sounds": [ { "name": "admin_grimbral:voice_9", "stream": false } ] },
+  "voice_8": { "sounds": [ { "name": "admin_grimbral:voice_8", "stream": false } ] },
+  "voice_7": { "sounds": [ { "name": "admin_grimbral:voice_7", "stream": false } ] },
+  "voice_6": { "sounds": [ { "name": "admin_grimbral:voice_6", "stream": false } ] },
+  "voice_5": { "sounds": [ { "name": "admin_grimbral:voice_5", "stream": false } ] },
+  "voice_4": { "sounds": [ { "name": "admin_grimbral:voice_4", "stream": false } ] },
+  "voice_3": { "sounds": [ { "name": "admin_grimbral:voice_3", "stream": false } ] },
+  "voice_2": { "sounds": [ { "name": "admin_grimbral:voice_2", "stream": false } ] },
+  "voice_1": { "sounds": [ { "name": "admin_grimbral:voice_1", "stream": false } ] },
+  "voice_exploded": { "sounds": [ { "name": "admin_grimbral:voice_exploded", "stream": false } ] }
 }

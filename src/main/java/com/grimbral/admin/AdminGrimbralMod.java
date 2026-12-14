@@ -48,6 +48,19 @@ public class AdminGrimbralMod implements ModInitializer {
     public static SoundEvent SOUND_DROP_OPEN;
     public static SoundEvent SOUND_SPECTRAL_PULSE;
     public static SoundEvent SOUND_STORM_ZAP;
+    public static SoundEvent SOUND_SIREN_ALARM;
+    public static SoundEvent SOUND_VOICE_15S;
+    public static SoundEvent SOUND_VOICE_10;
+    public static SoundEvent SOUND_VOICE_9;
+    public static SoundEvent SOUND_VOICE_8;
+    public static SoundEvent SOUND_VOICE_7;
+    public static SoundEvent SOUND_VOICE_6;
+    public static SoundEvent SOUND_VOICE_5;
+    public static SoundEvent SOUND_VOICE_4;
+    public static SoundEvent SOUND_VOICE_3;
+    public static SoundEvent SOUND_VOICE_2;
+    public static SoundEvent SOUND_VOICE_1;
+    public static SoundEvent SOUND_VOICE_EXPLODED;
 
     public static Item TP_COMPASS;
     public static Item HEAL_WAND;
@@ -73,6 +86,19 @@ public class AdminGrimbralMod implements ModInitializer {
         SOUND_DROP_OPEN = registerSound("drop_open");
         SOUND_SPECTRAL_PULSE = registerSound("spectral_pulse");
         SOUND_STORM_ZAP = registerSound("storm_zap");
+        SOUND_SIREN_ALARM = registerSound("siren_alarm");
+        SOUND_VOICE_15S = registerSound("voice_15s");
+        SOUND_VOICE_10 = registerSound("voice_10");
+        SOUND_VOICE_9 = registerSound("voice_9");
+        SOUND_VOICE_8 = registerSound("voice_8");
+        SOUND_VOICE_7 = registerSound("voice_7");
+        SOUND_VOICE_6 = registerSound("voice_6");
+        SOUND_VOICE_5 = registerSound("voice_5");
+        SOUND_VOICE_4 = registerSound("voice_4");
+        SOUND_VOICE_3 = registerSound("voice_3");
+        SOUND_VOICE_2 = registerSound("voice_2");
+        SOUND_VOICE_1 = registerSound("voice_1");
+        SOUND_VOICE_EXPLODED = registerSound("voice_exploded");
 
         TP_COMPASS = registerItem("tp_compass", p -> new TpCompassItem(p.stacksTo(1).rarity(Rarity.RARE)));
         HEAL_WAND = registerItem("heal_wand", p -> new HealWandItem(p.stacksTo(1).rarity(Rarity.UNCOMMON)));

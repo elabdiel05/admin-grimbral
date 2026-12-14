@@ -2,20 +2,26 @@ package com.grimbral.admin.block;
 
 import com.grimbral.admin.AdminGrimbralMod;
 import com.grimbral.admin.config.DropLootConfig;
+import com.grimbral.admin.network.GrimbralNetworking;
 import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -81,9 +87,10 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             generateTierVolcano(level);
         }
         setChanged();
-        broadcastToNearby(level, Component.literal("[Suministro " + tier.name() + "] ¡Un volcán ha emergido en X:"
-                + worldPosition.getX() + " Z:" + worldPosition.getZ() + "! El sello cederá en " + (remainingTicks / 20) + "s.")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        spawnVisualLightning(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5);
+        shakeNearby(level, 1.3F, 45, 96.0);
+        overlayNearby(level, Component.literal("VOLCÁN " + tier.name() + " ACTIVO — SELLO EN " + (remainingTicks / 20) + "s")
+                .withStyle(ChatFormatting.GOLD), 96.0);
     }
 
     public boolean isPreparing() {
@@ -109,50 +116,122 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
 
         if (be.preparing) return;
 
-        // Fase 1: Cuenta regresiva del sello volcánico
+        // Fase 1: Espera con rayos, columna de energía y temblor de cámara
         if (!be.unlocked) {
             if (be.remainingTicks > 0) {
-                if (be.remainingTicks % 10 == 0) {
-                    serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                            pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5,
-                            8, 0.4, 1.5, 0.4, 0.02);
-                    serverLevel.sendParticles(ParticleTypes.FLAME,
-                            pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
-                            6, 0.3, 0.4, 0.3, 0.03);
+                ParticleOptions auraParticle = switch (be.tier) {
+                    case COMMON -> ParticleTypes.FLAME;
+                    case EPIC -> ParticleTypes.END_ROD;
+                    case CURSED -> ParticleTypes.SOUL_FIRE_FLAME;
+                };
+
+                // Columna visible desde lejos + anillo giratorio alrededor del suministro
+                if (be.remainingTicks % 4 == 0) {
+                    double angle = (be.remainingTicks * 0.25);
+                    double rx = Math.cos(angle) * 1.4;
+                    double rz = Math.sin(angle) * 1.4;
+                    serverLevel.sendParticles(auraParticle,
+                            pos.getX() + 0.5 + rx, pos.getY() + 0.8, pos.getZ() + 0.5 + rz,
+                            3, 0.05, 0.2, 0.05, 0.01);
+                    serverLevel.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                            pos.getX() + 0.5, pos.getY() + 1.8, pos.getZ() + 0.5,
+                            2, 0.25, 2.5, 0.25, 0.03);
                 }
-                if (be.remainingTicks % 20 == 0 && be.remainingTicks <= 100) {
-                    serverLevel.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.0F, 1.5F);
+
+                // Rayos periódicos alrededor del cráter y pulso sísmico durante la espera
+                if (be.remainingTicks % 35 == 0) {
+                    RandomSource r = serverLevel.getRandom();
+                    double la = r.nextDouble() * Math.PI * 2.0;
+                    double lr = 5.0 + r.nextDouble() * 10.0;
+                    double lx = pos.getX() + 0.5 + Math.cos(la) * lr;
+                    double lz = pos.getZ() + 0.5 + Math.sin(la) * lr;
+                    be.spawnVisualLightning(serverLevel, lx, pos.getY() + 4.0, lz);
+                    be.shakeNearby(serverLevel, 0.55F, 18, 80.0);
+                    serverLevel.playSound(null, pos, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 2.0F, 0.7F);
                 }
+
+                // Pitidos finales del sello
+                if (be.remainingTicks % 20 == 0) {
+                    int sec = be.remainingTicks / 20;
+                    if (sec <= 5) {
+                        serverLevel.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.8F, 1.2F + (5 - sec) * 0.15F);
+                        be.shakeNearby(serverLevel, 0.75F, 15, 80.0);
+                    }
+                    be.overlayNearby(serverLevel, Component.literal("Sello volcánico: " + sec + "s")
+                            .withStyle(ChatFormatting.YELLOW), 72.0);
+                }
+
                 be.remainingTicks--;
                 be.setChanged();
             } else {
                 be.unlocked = true;
                 be.setChanged();
-                serverLevel.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 2.5F, 0.7F);
+                be.spawnVisualLightning(serverLevel, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+                be.shakeNearby(serverLevel, 1.4F, 35, 96.0);
+                serverLevel.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 3.0F, 0.65F);
+                serverLevel.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2.5F, 1.1F);
                 serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                         pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                         2, 0.5, 0.5, 0.5, 0.0);
-                be.broadcastToNearby(serverLevel, Component.literal("[Suministro " + be.tier.name() + "] ¡El sello volcánico ha cedido! Ya puedes abrir el suministro.")
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                be.overlayNearby(serverLevel, Component.literal("¡SUMINISTRO DESBLOQUEADO!")
+                        .withStyle(ChatFormatting.GREEN), 96.0);
             }
             return;
         }
 
-        // Fase 2: Autodestrucción de 1 minuto tras abrir/cerrar
+        // Fase 2: Autodestrucción de 1 minuto (sin chat spam, solo overlay chiquito + sirena + voz real)
         if (be.selfDestructTicks > 0) {
             if (be.selfDestructTicks % 20 == 0) {
                 int secLeft = be.selfDestructTicks / 20;
-                float pitch = secLeft <= 10 ? 1.8F : 1.1F;
-                serverLevel.playSound(null, pos, SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.BLOCKS, 1.2F, pitch);
-                if (secLeft == 30 || secLeft == 15 || secLeft <= 10) {
-                    be.broadcastToNearby(serverLevel, Component.literal("[ALERTA VOLCÁNICA] Autodestrucción en " + secLeft + "s...")
-                            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+
+                // Aviso discreto en la barra pequeña sobre la hotbar (no tapa el chat)
+                ChatFormatting color = secLeft <= 10 ? ChatFormatting.DARK_RED : (secLeft <= 15 ? ChatFormatting.RED : ChatFormatting.GOLD);
+                be.overlayNearby(serverLevel, Component.literal("⚠ Autodestrucción en " + secLeft + "s ⚠").withStyle(color), 96.0);
+
+                // Alarma sonora cada segundo en los últimos 15 segundos
+                if (secLeft <= 15) {
+                    serverLevel.playSound(null, pos, AdminGrimbralMod.SOUND_SIREN_ALARM, SoundSource.BLOCKS, 3.5F, secLeft <= 5 ? 1.15F : 1.0F);
+                }
+
+                // Voz del anunciador en momentos exactos
+                SoundEvent voiceCue = switch (secLeft) {
+                    case 15 -> AdminGrimbralMod.SOUND_VOICE_15S;
+                    case 10 -> AdminGrimbralMod.SOUND_VOICE_10;
+                    case 9 -> AdminGrimbralMod.SOUND_VOICE_9;
+                    case 8 -> AdminGrimbralMod.SOUND_VOICE_8;
+                    case 7 -> AdminGrimbralMod.SOUND_VOICE_7;
+                    case 6 -> AdminGrimbralMod.SOUND_VOICE_6;
+                    case 5 -> AdminGrimbralMod.SOUND_VOICE_5;
+                    case 4 -> AdminGrimbralMod.SOUND_VOICE_4;
+                    case 3 -> AdminGrimbralMod.SOUND_VOICE_3;
+                    case 2 -> AdminGrimbralMod.SOUND_VOICE_2;
+                    case 1 -> AdminGrimbralMod.SOUND_VOICE_1;
+                    default -> null;
+                };
+                if (voiceCue != null) {
+                    serverLevel.playSound(null, pos, voiceCue, SoundSource.VOICE, 4.5F, 1.0F);
+                }
+
+                // Temblor progresivo y rayos en los últimos 10 segundos
+                if (secLeft <= 10) {
+                    float shakeIntensity = 0.45F + ((10 - secLeft) * 0.11F);
+                    be.shakeNearby(serverLevel, shakeIntensity, 22, 96.0);
+                    if (secLeft % 3 == 0) {
+                        RandomSource r = serverLevel.getRandom();
+                        double a = r.nextDouble() * Math.PI * 2.0;
+                        double dist = 4.0 + r.nextDouble() * 12.0;
+                        be.spawnVisualLightning(serverLevel, pos.getX() + 0.5 + Math.cos(a) * dist, pos.getY() + 3.0, pos.getZ() + 0.5 + Math.sin(a) * dist);
+                    }
                 }
             }
-            if (be.selfDestructTicks % 5 == 0) {
+
+            if (be.selfDestructTicks % 4 == 0) {
                 serverLevel.sendParticles(ParticleTypes.LAVA,
                         pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5,
-                        4, 0.5, 0.3, 0.5, 0.05);
+                        5, 0.6, 0.4, 0.6, 0.06);
+                serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
+                        pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5,
+                        4, 0.5, 0.8, 0.5, 0.04);
             }
             be.selfDestructTicks--;
             be.setChanged();
@@ -170,15 +249,35 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         if (this.unlocked && this.selfDestructTicks < 0) {
             this.selfDestructTicks = 20 * 60; // 1 minuto
             setChanged();
-            level.playSound(null, worldPosition, SoundEvents.WITHER_SPAWN, SoundSource.BLOCKS, 1.0F, 1.4F);
-            broadcastToNearby(level, Component.literal("[PELIGRO] ¡El núcleo del volcán " + tier.name() + " se ha activado! Explotará en 60 segundos.")
-                    .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+            level.playSound(null, worldPosition, SoundEvents.WITHER_SPAWN, SoundSource.BLOCKS, 2.0F, 1.3F);
+            shakeNearby(level, 0.9F, 25, 96.0);
+            overlayNearby(level, Component.literal("⚠ Núcleo inestable — 60s para detonación ⚠").withStyle(ChatFormatting.RED), 96.0);
         }
     }
 
-    /**
-     * Genera un volcán único según el tier (COMMON, EPIC, CURSED) con relieve orgánico y obstáculos.
-     */
+    private void spawnVisualLightning(ServerLevel level, double x, double y, double z) {
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.EVENT);
+        if (bolt != null) {
+            bolt.setPos(x, y, z);
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+    }
+
+    private void shakeNearby(ServerLevel level, float intensity, int durationTicks, double radius) {
+        AABB box = new AABB(worldPosition).inflate(radius);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, box)) {
+            GrimbralNetworking.sendShake(player, intensity, durationTicks);
+        }
+    }
+
+    private void overlayNearby(ServerLevel level, Component msg, double radius) {
+        AABB box = new AABB(worldPosition).inflate(radius);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, box)) {
+            player.sendOverlayMessage(msg);
+        }
+    }
+
     private void generateTierVolcano(ServerLevel level) {
         RandomSource rand = level.getRandom();
         BlockPos center = this.worldPosition;
@@ -219,7 +318,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 double angle = Math.atan2(dz, dx);
 
-                // Deformación orgánica del perímetro para evitar círculos perfectos
                 double organicOffset = Math.sin(angle * 3.0 + phaseA) * (maxRadius * 0.10)
                         + Math.cos(angle * 5.0 + phaseB) * (maxRadius * 0.06);
                 double effectiveRadius = maxRadius + organicOffset;
@@ -228,7 +326,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
 
                 BlockPos colBase = center.offset(dx, 0, dz);
 
-                // Foso perimetral de lava exclusivo del tier CURSED para dificultar acceso
                 if (tier == DropLootConfig.Tier.CURSED && dist >= effectiveRadius - 1.5 && dist <= effectiveRadius + 2.2) {
                     double bridgeWave = Math.abs(Math.sin(angle * 1.0 + phaseA));
                     if (bridgeWave > 0.14) {
@@ -276,7 +373,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                     }
                 }
 
-                // Fuego azul en terrazas del tier CURSED
                 if (tier == DropLootConfig.Tier.CURSED && !insideCrater && surfaceY > 4 && rand.nextInt(14) == 0) {
                     BlockPos firePos = colBase.offset(0, surfaceY + 1, 0);
                     if (!firePos.equals(center)) {
@@ -287,7 +383,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             }
         }
 
-        // Espinas/agujas naturales en EPIC y CURSED para dificultar ascenso
         if (tier != DropLootConfig.Tier.COMMON) {
             int spireCount = tier == DropLootConfig.Tier.CURSED ? 8 : 4;
             for (int i = 0; i < spireCount; i++) {
@@ -321,7 +416,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             case CURSED -> AdminGrimbralMod.DROP_CURSED_BLOCK;
         };
         level.setBlock(center, dropBlock.defaultBlockState(), 3);
-        level.playSound(null, center, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.BLOCKS, 2.0F, 0.6F);
+        level.playSound(null, center, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.BLOCKS, 2.5F, 0.55F);
     }
 
     private BlockState pickVolcanoBlock(RandomSource rand, DropLootConfig.Tier tier, int y, int surfaceY,
@@ -366,7 +461,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
     }
 
     /**
-     * Detona el suministro, elimina el volcán y esculpe un cráter natural realista (sin patrón de ajedrez).
+     * Cráter profundo en terrazas irregulares, borde levantado de escombros y núcleo de lava fundida.
      */
     private void detonateAndCreateCrater(ServerLevel level) {
         RandomSource rand = level.getRandom();
@@ -377,97 +472,143 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         VolcanoProtectionManager.unregisterZone(center);
 
         int craterRadius = switch (tier) {
-            case COMMON -> 14;
-            case EPIC -> 22;
-            case CURSED -> 32;
+            case COMMON -> 15;
+            case EPIC -> 23;
+            case CURSED -> 33;
         };
         int maxDepth = switch (tier) {
-            case COMMON -> 6;
-            case EPIC -> 10;
-            case CURSED -> 14;
+            case COMMON -> 9;
+            case EPIC -> 16;
+            case CURSED -> 24;
         };
         int clearHeight = switch (tier) {
-            case COMMON -> 14;
-            case EPIC -> 24;
-            case CURSED -> 36;
+            case COMMON -> 18;
+            case EPIC -> 28;
+            case CURSED -> 40;
         };
+        int lavaPoolLevel = -maxDepth + (tier == DropLootConfig.Tier.CURSED ? 5 : (tier == DropLootConfig.Tier.EPIC ? 3 : 2));
 
         level.setBlock(center, Blocks.AIR.defaultBlockState(), 3);
 
-        for (int dx = -craterRadius - 4; dx <= craterRadius + 4; dx++) {
-            for (int dz = -craterRadius - 4; dz <= craterRadius + 4; dz++) {
+        int totalScan = craterRadius + 7;
+        for (int dx = -totalScan; dx <= totalScan; dx++) {
+            for (int dz = -totalScan; dz <= totalScan; dz++) {
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 double angle = Math.atan2(dz, dx);
 
-                double edgeNoise = Math.sin(angle * 3.0 + phaseA) * (craterRadius * 0.14)
-                        + Math.cos(angle * 7.0 + phaseB) * (craterRadius * 0.08);
-                double effectiveR = craterRadius + edgeNoise;
+                // Grietas radiales profundas y perímetro lobulado
+                double lobeNoise = Math.sin(angle * 3.0 + phaseA) * (craterRadius * 0.16)
+                        + Math.cos(angle * 5.0 + phaseB) * (craterRadius * 0.10)
+                        + Math.sin(angle * 9.0 + phaseA * 1.7) * (craterRadius * 0.05);
+                double effectiveR = craterRadius + lobeNoise;
 
-                if (dist > effectiveR + 3.0) continue;
+                if (dist > effectiveR + 6.0) continue;
 
                 BlockPos col = center.offset(dx, 0, dz);
 
                 if (dist <= effectiveR) {
+                    // Interior del cráter: pared escalonada en terrazas con caída abrupta
                     double norm = dist / Math.max(1.0, effectiveR);
-                    double depthNoise = Math.sin(dx * 0.35 + phaseA) * 1.4 + Math.cos(dz * 0.35 + phaseB) * 1.4;
-                    int holeFloorY = (int) Math.round(-maxDepth * (1.0 - norm * norm) + depthNoise);
-                    int minSafeY = level.getMinY() + 5 - center.getY();
+                    double bowl = Math.pow(1.0 - Math.pow(norm, 1.65), 0.85);
+                    double terrace = Math.floor(bowl * 5.0) / 5.0; // Escalones naturales de roca fracturada
+                    double blendedDepth = (bowl * 0.65 + terrace * 0.35);
+                    double fractureNoise = Math.sin(dx * 0.45 + phaseA) * 1.6 + Math.cos(dz * 0.45 + phaseB) * 1.6;
+
+                    int holeFloorY = (int) Math.round(-maxDepth * blendedDepth + fractureNoise);
+                    int minSafeY = level.getMinY() + 6 - center.getY();
                     holeFloorY = Math.max(minSafeY, holeFloorY);
 
+                    // Vaciar el volcán y el interior del cráter
                     for (int y = holeFloorY + 1; y <= clearHeight; y++) {
                         BlockPos p = col.offset(0, y, 0);
-                        if (!level.getBlockState(p).isAir()) {
+                        if (y <= lavaPoolLevel && norm < 0.48) {
+                            level.setBlock(p, Blocks.LAVA.defaultBlockState(), 2);
+                        } else if (!level.getBlockState(p).isAir()) {
                             level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
                         }
                     }
 
+                    // Corteza fracturada en el fondo y paredes del cráter (roca carbonizada + vetas de magma)
                     for (int layer = 0; layer < 3; layer++) {
                         BlockPos floorPos = col.offset(0, holeFloorY - layer, 0);
-                        if (floorPos.getY() <= level.getMinY() + 1) continue;
-                        BlockState crust = pickCraterCrust(rand, layer == 0, norm);
+                        if (floorPos.getY() <= level.getMinY() + 2) continue;
+                        BlockState crust = pickCraterWallBlock(rand, tier, layer == 0, norm, angle, phaseA);
                         level.setBlock(floorPos, crust, 2);
                     }
+
+                    // En CURSED, dejar restos de pilares de obsidiana quebrada sobresaliendo del magma
+                    if (tier == DropLootConfig.Tier.CURSED && norm > 0.25 && norm < 0.75 && rand.nextInt(45) == 0) {
+                        int stumpH = 2 + rand.nextInt(4);
+                        for (int sy = 1; sy <= stumpH; sy++) {
+                            level.setBlock(col.offset(0, holeFloorY + sy, 0),
+                                    rand.nextBoolean() ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.CRYING_OBSIDIAN.defaultBlockState(), 2);
+                        }
+                    }
                 } else {
+                    // Anillo exterior levantado (eyección de tierra y roca alrededor del impacto)
+                    double rimT = 1.0 - ((dist - effectiveR) / 6.0);
+                    double rimWave = Math.sin(angle * 6.0 + phaseB) * 1.2 + Math.cos(dx * 0.5) * 0.8;
+                    int rimHeight = (int) Math.round(rimT * (tier == DropLootConfig.Tier.CURSED ? 4.5 : 2.8) + rimWave);
+
                     for (int y = 1; y <= clearHeight; y++) {
                         BlockPos p = col.offset(0, y, 0);
-                        if (!level.getBlockState(p).isAir()) {
+                        if (y <= rimHeight) {
+                            level.setBlock(p, pickCraterWallBlock(rand, tier, y == rimHeight, 1.0, angle, phaseB), 2);
+                        } else if (!level.getBlockState(p).isAir()) {
                             level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
                         }
                     }
-                    if (rand.nextInt(3) != 0) {
-                        BlockPos rimPos = col.offset(0, 0, 0);
-                        level.setBlock(rimPos, pickCraterCrust(rand, true, 1.0), 2);
+
+                    if (rimHeight >= 0) {
+                        level.setBlock(col, pickCraterWallBlock(rand, tier, rimHeight == 0, 1.0, angle, phaseA), 2);
+                    }
+
+                    // Fuego disperso sobre los escombros del borde
+                    if (rimHeight > 0 && rand.nextInt(14) == 0) {
+                        BlockState fire = tier == DropLootConfig.Tier.CURSED ? Blocks.SOUL_FIRE.defaultBlockState() : Blocks.FIRE.defaultBlockState();
+                        level.setBlock(col.offset(0, rimHeight + 1, 0), fire, 2);
                     }
                 }
             }
         }
 
-        level.playSound(null, center, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4.0F, 0.5F);
+        // Rayos múltiples, sacudida fuerte de cámara, partículas masivas y voz de anunciador
+        spawnVisualLightning(level, center.getX() + 0.5, center.getY() - 2.0, center.getZ() + 0.5);
+        for (int i = 0; i < 4; i++) {
+            double a = (Math.PI / 2.0) * i + phaseA;
+            spawnVisualLightning(level, center.getX() + Math.cos(a) * (craterRadius * 0.55), center.getY(), center.getZ() + Math.sin(a) * (craterRadius * 0.55));
+        }
+
+        shakeNearby(level, 2.2F, 55, 112.0);
+        level.playSound(null, center, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4.5F, 0.45F);
+        level.playSound(null, center, AdminGrimbralMod.SOUND_VOICE_EXPLODED, SoundSource.VOICE, 4.5F, 1.0F);
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                 center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 0.5,
-                8, 4.0, 2.0, 4.0, 0.0);
-        broadcastToNearby(level, Component.literal("[Suministro " + tier.name() + "] ¡El volcán ha colapsado dejando un cráter humeante!")
-                .withStyle(ChatFormatting.GOLD));
+                12, 5.0, 3.0, 5.0, 0.0);
+        level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                center.getX() + 0.5, center.getY() - 2.0, center.getZ() + 0.5,
+                45, 6.0, 4.0, 6.0, 0.04);
+        overlayNearby(level, Component.literal("💥 DROP EXPLOTADO 💥").withStyle(ChatFormatting.DARK_RED), 112.0);
     }
 
-    private BlockState pickCraterCrust(RandomSource rand, boolean surface, double normDist) {
-        if (surface && normDist < 0.35 && rand.nextInt(5) == 0) {
-            return Blocks.LAVA.defaultBlockState();
+    private BlockState pickCraterWallBlock(RandomSource rand, DropLootConfig.Tier tier, boolean surface, double normDist, double angle, double phase) {
+        double vein = Math.sin(angle * 7.0 + normDist * 8.0 + phase);
+        if (surface && vein > 0.78 && rand.nextInt(3) == 0) {
+            return Blocks.MAGMA_BLOCK.defaultBlockState();
         }
         int r = rand.nextInt(20);
-        if (r < 5) return Blocks.BLACKSTONE.defaultBlockState();
-        if (r < 9) return Blocks.BASALT.defaultBlockState();
-        if (r < 12) return Blocks.OBSIDIAN.defaultBlockState();
-        if (r < 15) return Blocks.COARSE_DIRT.defaultBlockState();
-        if (r < 18) return Blocks.GRAVEL.defaultBlockState();
-        return Blocks.MAGMA_BLOCK.defaultBlockState();
-    }
-
-    private void broadcastToNearby(ServerLevel level, Component msg) {
-        AABB box = new AABB(worldPosition).inflate(128.0);
-        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, box)) {
-            player.sendSystemMessage(msg);
+        if (tier == DropLootConfig.Tier.CURSED) {
+            if (r < 6) return Blocks.OBSIDIAN.defaultBlockState();
+            if (r < 11) return Blocks.BLACKSTONE.defaultBlockState();
+            if (r < 15) return Blocks.BASALT.defaultBlockState();
+            if (r < 18) return Blocks.CRYING_OBSIDIAN.defaultBlockState();
+            return Blocks.MAGMA_BLOCK.defaultBlockState();
         }
+        if (r < 6) return Blocks.BLACKSTONE.defaultBlockState();
+        if (r < 11) return Blocks.BASALT.defaultBlockState();
+        if (r < 15) return Blocks.TUFF.defaultBlockState();
+        if (r < 18) return Blocks.COARSE_DIRT.defaultBlockState();
+        return Blocks.GRAVEL.defaultBlockState();
     }
 
     @Override
