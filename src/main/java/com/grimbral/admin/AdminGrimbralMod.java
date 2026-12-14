@@ -4,10 +4,14 @@ import com.grimbral.admin.block.GrimbralDropBlock;
 import com.grimbral.admin.block.GrimbralDropBlockEntity;
 import com.grimbral.admin.command.GrimbralCommands;
 import com.grimbral.admin.config.DropLootConfig;
+import com.grimbral.admin.event.GrimbralEventManager;
 import com.grimbral.admin.item.*;
 import com.grimbral.admin.network.GrimbralNetworking;
 import com.grimbral.admin.util.RoleplayerItemHelper;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.fabricmc.api.ModInitializer;
@@ -150,14 +154,23 @@ public class AdminGrimbralMod implements ModInitializer {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity instanceof ItemEntity itemEntity) {
                 ItemStack stack = itemEntity.getItem();
-                if (RoleplayerItemHelper.isRoleplayerLocked(stack)) {
+                if (RoleplayerItemHelper.isRoleplayerLocked(stack) || GrimbralEventManager.isNucleoItem(stack)) {
                     if (itemEntity.getOwner() instanceof ServerPlayer owner) {
                         owner.getInventory().add(stack.copy());
-                        owner.sendOverlayMessage(Component.literal("No puedes tirar objetos entregados por /roleplayer.").withStyle(ChatFormatting.RED));
+                        owner.sendOverlayMessage(Component.literal("No puedes tirar este objeto de evento.").withStyle(ChatFormatting.RED));
                     }
                     itemEntity.discard();
                 }
             }
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(GrimbralEventManager::tick);
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (!world.isClientSide() && player instanceof ServerPlayer attacker && entity instanceof ServerPlayer target) {
+                GrimbralEventManager.onPlayerAttackPlayer(attacker, target);
+            }
+            return InteractionResult.PASS;
         });
 
         GrimbralNetworking.registerPayloads();

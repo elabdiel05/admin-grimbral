@@ -3,6 +3,8 @@ package com.grimbral.admin.command;
 import com.grimbral.admin.AdminGrimbralMod;
 import com.grimbral.admin.block.GrimbralDropBlockEntity;
 import com.grimbral.admin.config.DropLootConfig;
+import com.grimbral.admin.config.EventKitConfig;
+import com.grimbral.admin.event.GrimbralEventManager;
 import com.grimbral.admin.util.RoleplayerItemHelper;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -71,6 +73,124 @@ public class GrimbralCommands {
                         .executes(ctx -> giveRoleplayerKit(ctx.getSource(), List.of(ctx.getSource().getPlayerOrException())))
                         .then(Commands.argument("target", EntityArgument.players())
                                 .executes(ctx -> giveRoleplayerKit(ctx.getSource(), EntityArgument.getPlayers(ctx, "target"))))));
+
+        dispatcher.register(Commands.literal("evento")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("estado")
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(() -> Component.literal("[Evento] " + GrimbralEventManager.getStatusText()).withStyle(ChatFormatting.AQUA), false);
+                            return 1;
+                        }))
+                .then(Commands.literal("detener")
+                        .executes(ctx -> {
+                            GrimbralEventManager.stopEvent(ctx.getSource().getServer(), true);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Evento detenido.").withStyle(ChatFormatting.YELLOW), true);
+                            return 1;
+                        }))
+                .then(Commands.literal("caceria")
+                        .then(Commands.argument("presa", EntityArgument.player())
+                                .then(Commands.argument("kit", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> {
+                                            for (String k : EventKitConfig.getKitNames()) builder.suggest(k);
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> runCaceria(ctx.getSource(), EntityArgument.getPlayer(ctx, "presa"), StringArgumentType.getString(ctx, "kit"), 5))
+                                        .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 60))
+                                                .executes(ctx -> runCaceria(ctx.getSource(), EntityArgument.getPlayer(ctx, "presa"), StringArgumentType.getString(ctx, "kit"), IntegerArgumentType.getInteger(ctx, "minutos")))))))
+                .then(Commands.literal("lluvia_drops")
+                        .then(Commands.argument("cantidad", IntegerArgumentType.integer(2, 12))
+                                .then(Commands.argument("tier", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> {
+                                            builder.suggest("common");
+                                            builder.suggest("epic");
+                                            builder.suggest("cursed");
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> runLluvia(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "cantidad"), StringArgumentType.getString(ctx, "tier"), 90))
+                                        .then(Commands.argument("radio", IntegerArgumentType.integer(30, 400))
+                                                .executes(ctx -> runLluvia(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "cantidad"), StringArgumentType.getString(ctx, "tier"), IntegerArgumentType.getInteger(ctx, "radio")))))))
+                .then(Commands.literal("purga")
+                        .executes(ctx -> {
+                            GrimbralEventManager.startPurga(ctx.getSource().getLevel(), 5);
+                            return 1;
+                        })
+                        .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 60))
+                                .executes(ctx -> {
+                                    GrimbralEventManager.startPurga(ctx.getSource().getLevel(), IntegerArgumentType.getInteger(ctx, "minutos"));
+                                    return 1;
+                                })))
+                .then(Commands.literal("zona")
+                        .executes(ctx -> {
+                            GrimbralEventManager.startZona(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), 10, 4);
+                            return 1;
+                        })
+                        .then(Commands.argument("radio", IntegerArgumentType.integer(5, 40))
+                                .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 30))
+                                        .executes(ctx -> {
+                                            GrimbralEventManager.startZona(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), IntegerArgumentType.getInteger(ctx, "radio"), IntegerArgumentType.getInteger(ctx, "minutos"));
+                                            return 1;
+                                        }))))
+                .then(Commands.literal("nucleo")
+                        .executes(ctx -> runNucleo(ctx.getSource(), 5))
+                        .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 30))
+                                .executes(ctx -> runNucleo(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "minutos")))))
+                .then(Commands.literal("kit")
+                        .then(Commands.literal("listar")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal("Kits disponibles: " + String.join(", ", EventKitConfig.getKitNames())).withStyle(ChatFormatting.GOLD), false);
+                                    return 1;
+                                }))
+                        .then(Commands.literal("guardar")
+                                .then(Commands.argument("nombre", StringArgumentType.word())
+                                        .executes(ctx -> {
+                                            ServerPlayer admin = ctx.getSource().getPlayerOrException();
+                                            String name = StringArgumentType.getString(ctx, "nombre");
+                                            EventKitConfig.saveFromPlayer(name, admin);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("Kit '" + name + "' guardado con tu inventario y armadura actual.").withStyle(ChatFormatting.GREEN), true);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("dar")
+                                .then(Commands.argument("jugador", EntityArgument.player())
+                                        .then(Commands.argument("nombre", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> {
+                                                    for (String k : EventKitConfig.getKitNames()) builder.suggest(k);
+                                                    return builder.buildFuture();
+                                                })
+                                                .executes(ctx -> {
+                                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                                                    String name = StringArgumentType.getString(ctx, "nombre");
+                                                    EventKitConfig.KitData kit = EventKitConfig.getKit(name);
+                                                    if (kit == null) {
+                                                        ctx.getSource().sendFailure(Component.literal("Ese kit no existe."));
+                                                        return 0;
+                                                    }
+                                                    kit.applyTo(target);
+                                                    ctx.getSource().sendSuccess(() -> Component.literal("Kit '" + name + "' aplicado a " + target.getName().getString()).withStyle(ChatFormatting.GREEN), true);
+                                                    return 1;
+                                                }))))));
+    }
+
+    private static int runCaceria(CommandSourceStack source, ServerPlayer prey, String kit, int minutes) {
+        if (!GrimbralEventManager.startCaceria(source.getLevel(), prey, kit, minutes)) {
+            source.sendFailure(Component.literal("Kit no encontrado. Usa /evento kit listar o /evento kit guardar <nombre>"));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int runLluvia(CommandSourceStack source, int count, String tierStr, int radius) {
+        DropLootConfig.Tier tier;
+        try { tier = DropLootConfig.Tier.valueOf(tierStr.toUpperCase()); } catch (Exception e) { tier = DropLootConfig.Tier.COMMON; }
+        GrimbralEventManager.startLluviaDrops(source.getLevel(), BlockPos.containing(source.getPosition()), count, tier, radius);
+        return 1;
+    }
+
+    private static int runNucleo(CommandSourceStack source, int minutes) {
+        if (!GrimbralEventManager.startNucleo(source.getLevel(), minutes)) {
+            source.sendFailure(Component.literal("Necesitas al menos 1 jugador en modo Supervivencia para iniciar el Núcleo."));
+            return 0;
+        }
+        return 1;
     }
 
     private static int giveRoleplayerKit(CommandSourceStack source, Collection<ServerPlayer> targets) {
