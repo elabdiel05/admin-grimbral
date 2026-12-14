@@ -46,13 +46,13 @@ public class HealWandItem extends Item {
         if (target instanceof Player p) {
             p.getFoodData().setFoodLevel(20);
             p.getFoodData().setSaturation(10.0F);
-            p.displayClientMessage(Component.literal("Tu vida y energía han sido restauradas.").withStyle(ChatFormatting.GREEN), true);
+            p.sendOverlayMessage(Component.literal("Tu vida y energía han sido restauradas.").withStyle(ChatFormatting.GREEN));
         }
         if (target.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + 1.2, target.getZ(), 12, 0.4, 0.5, 0.4, 0.05);
             sl.playSound(null, target.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8F, 1.5F);
         }
-        healer.displayClientMessage(Component.literal("Curado: " + target.getName().getString() + " (sin reset de efectos)").withStyle(ChatFormatting.AQUA), true);
+        healer.sendOverlayMessage(Component.literal("Curado: " + target.getName().getString() + " (sin reset de efectos)").withStyle(ChatFormatting.AQUA));
     }
 
     @Override

@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.grimbral.admin.AdminGrimbralMod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -91,7 +91,7 @@ public class DropLootConfig {
         List<ItemStack> out = new ArrayList<>();
         List<LootEntry> list = data.tiers.getOrDefault(tier.name(), List.of());
         for (LootEntry e : list) {
-            ResourceLocation rl = ResourceLocation.tryParse(e.item);
+            Identifier rl = Identifier.tryParse(e.item);
             if (rl != null) {
                 Item item = BuiltInRegistries.ITEM.getValue(rl);
                 if (item != Items.AIR) {

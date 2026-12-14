@@ -22,6 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public class GrimbralDropBlock extends BaseEntityBlock {
+    public static final MapCodec<GrimbralDropBlock> CODEC = simpleCodec(p -> new GrimbralDropBlock(p, DropLootConfig.Tier.COMMON));
     private final DropLootConfig.Tier tier;
 
     public GrimbralDropBlock(Properties properties, DropLootConfig.Tier tier) {
@@ -35,7 +36,7 @@ public class GrimbralDropBlock extends BaseEntityBlock {
 
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(p -> new GrimbralDropBlock(p, DropLootConfig.Tier.COMMON));
+        return CODEC;
     }
 
     @Override
@@ -62,7 +63,7 @@ public class GrimbralDropBlock extends BaseEntityBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GrimbralDropBlockEntity be) {
             if (!be.isUnlocked()) {
                 int secs = Math.max(1, be.getRemainingTicks() / 20);
-                player.displayClientMessage(Component.literal("El sello oscuro aún no cede... (" + secs + "s)").withStyle(ChatFormatting.DARK_RED), true);
+                player.sendOverlayMessage(Component.literal("El sello oscuro aún no cede... (" + secs + "s)").withStyle(ChatFormatting.DARK_RED));
                 return InteractionResult.SUCCESS;
             }
             player.openMenu(be);

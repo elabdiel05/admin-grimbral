@@ -9,7 +9,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -18,7 +17,7 @@ import java.util.*;
 public class GrimbralNetworking {
 
     public record ShakePayload(float intensity, int durationTicks) implements CustomPacketPayload {
-        public static final Type<ShakePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(AdminGrimbralMod.MOD_ID, "shake"));
+        public static final Type<ShakePayload> TYPE = new Type<>(AdminGrimbralMod.id("shake"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ShakePayload> CODEC = StreamCodec.composite(
                 ByteBufCodecs.FLOAT, ShakePayload::intensity,
                 ByteBufCodecs.VAR_INT, ShakePayload::durationTicks,
@@ -28,7 +27,7 @@ public class GrimbralNetworking {
     }
 
     public record SyncVisibilityPayload(List<String> spectralUuids, Map<String, String> disguisedMap) implements CustomPacketPayload {
-        public static final Type<SyncVisibilityPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(AdminGrimbralMod.MOD_ID, "sync_vis"));
+        public static final Type<SyncVisibilityPayload> TYPE = new Type<>(AdminGrimbralMod.id("sync_vis"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncVisibilityPayload> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), SyncVisibilityPayload::spectralUuids,
                 ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.STRING_UTF8), SyncVisibilityPayload::disguisedMap,
@@ -38,8 +37,8 @@ public class GrimbralNetworking {
     }
 
     public static void registerPayloads() {
-        PayloadTypeRegistry.playS2C().register(ShakePayload.TYPE, ShakePayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(SyncVisibilityPayload.TYPE, SyncVisibilityPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ShakePayload.TYPE, ShakePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SyncVisibilityPayload.TYPE, SyncVisibilityPayload.CODEC);
     }
 
     public static void registerServerReceivers() {

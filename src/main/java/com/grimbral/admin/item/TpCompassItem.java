@@ -34,7 +34,7 @@ public class TpCompassItem extends Item {
                     .toList();
 
             if (targets.isEmpty()) {
-                admin.displayClientMessage(Component.literal("No hay otros jugadores conectados.").withStyle(ChatFormatting.RED), true);
+                admin.sendOverlayMessage(Component.literal("No hay otros jugadores conectados.").withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
 
@@ -46,12 +46,12 @@ public class TpCompassItem extends Item {
             if (admin.isShiftKeyDown()) {
                 target.teleportTo(serverLevel, admin.getX(), admin.getY(), admin.getZ(), Set.of(), admin.getYRot(), admin.getXRot(), false);
                 serverLevel.playSound(null, admin.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.8F);
-                admin.displayClientMessage(Component.literal("Has traído a " + target.getName().getString()).withStyle(ChatFormatting.DARK_PURPLE), true);
+                admin.sendOverlayMessage(Component.literal("Has traído a " + target.getName().getString()).withStyle(ChatFormatting.DARK_PURPLE));
             } else {
-                ServerLevel targetLevel = target.serverLevel();
+                ServerLevel targetLevel = (ServerLevel) target.level();
                 admin.teleportTo(targetLevel, target.getX(), target.getY(), target.getZ(), Set.of(), target.getYRot(), target.getXRot(), false);
                 targetLevel.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.2F);
-                admin.displayClientMessage(Component.literal("Teletransportado hacia " + target.getName().getString()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                admin.sendOverlayMessage(Component.literal("Teletransportado hacia " + target.getName().getString()).withStyle(ChatFormatting.LIGHT_PURPLE));
             }
             return InteractionResult.SUCCESS;
         }

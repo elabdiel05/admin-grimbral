@@ -10,6 +10,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -18,7 +19,7 @@ import java.util.List;
 public class GrimbralCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("identidad")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("ocultar")
                         .then(Commands.argument("jugador", EntityArgument.player())
                                 .executes(ctx -> setAlias(ctx.getSource(), EntityArgument.getPlayer(ctx, "jugador"), "Desconocido"))
@@ -30,7 +31,7 @@ public class GrimbralCommands {
         );
 
         dispatcher.register(Commands.literal("grimbraldrop")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("guardar")
                         .then(Commands.argument("tier", StringArgumentType.word())
                                 .executes(ctx -> saveLootFromHotbar(ctx.getSource(), StringArgumentType.getString(ctx, "tier")))))
@@ -46,14 +47,14 @@ public class GrimbralCommands {
     private static int setAlias(CommandSourceStack src, ServerPlayer target, String alias) {
         GrimbralServerState state = GrimbralServerState.get(src.getServer());
         state.setDisguise(target.getUUID(), alias, src.getServer());
-        src.sendSuccess(() -> Component.literal("Identidad de " + target.getGameProfile().getName() + " ocultada como '" + alias + "'.").withStyle(ChatFormatting.DARK_PURPLE), true);
+        src.sendSuccess(() -> Component.literal("Identidad de " + target.getGameProfile().name() + " ocultada como '" + alias + "'.").withStyle(ChatFormatting.DARK_PURPLE), true);
         return 1;
     }
 
     private static int clearAlias(CommandSourceStack src, ServerPlayer target) {
         GrimbralServerState state = GrimbralServerState.get(src.getServer());
         state.setDisguise(target.getUUID(), null, src.getServer());
-        src.sendSuccess(() -> Component.literal("Identidad real restaurada para " + target.getGameProfile().getName() + ".").withStyle(ChatFormatting.GREEN), true);
+        src.sendSuccess(() -> Component.literal("Identidad real restaurada para " + target.getGameProfile().name() + ".").withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
 

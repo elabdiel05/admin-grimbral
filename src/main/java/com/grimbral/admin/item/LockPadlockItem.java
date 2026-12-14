@@ -4,6 +4,7 @@ import com.grimbral.admin.state.GrimbralServerState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -26,12 +27,12 @@ public class LockPadlockItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
-        if (level.isClientSide() || level.getServer() == null) return InteractionResult.CONSUME;
+        if (level.isClientSide() || !(level instanceof ServerLevel sl)) return InteractionResult.CONSUME;
         Player player = context.getPlayer();
         BlockPos pos = context.getClickedPos();
         if (level.getBlockEntity(pos) instanceof BaseContainerBlockEntity) {
-            GrimbralServerState state = GrimbralServerState.get(level.getServer());
-            String key = level.dimension().location() + "@" + pos.asLong();
+            GrimbralServerState state = GrimbralServerState.get(sl.getServer());
+            String key = level.dimension().identifier() + "@" + pos.asLong();
             if (!state.isLocked(key)) {
                 state.lock(key);
                 if (player != null && !player.getAbilities().instabuild) {
@@ -39,7 +40,7 @@ public class LockPadlockItem extends Item {
                 }
                 level.playSound(null, pos, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.7F);
                 if (player != null) {
-                    player.displayClientMessage(Component.literal("Cofre sellado con Candado Sombrío.").withStyle(ChatFormatting.DARK_RED), true);
+                    player.sendOverlayMessage(Component.literal("Cofre sellado con Candado Sombrío.").withStyle(ChatFormatting.DARK_RED));
                 }
                 return InteractionResult.SUCCESS;
             }

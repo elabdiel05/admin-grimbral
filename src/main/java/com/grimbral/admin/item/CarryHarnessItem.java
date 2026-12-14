@@ -30,10 +30,10 @@ public class CarryHarnessItem extends Item {
             if (entity.isPassenger() && entity.getVehicle() == user) {
                 dismountPassenger(user, entity);
             } else if (!user.isVehicle()) {
-                entity.startRiding(user, true);
+                entity.startRiding(user, true, true);
                 syncPassengers(user);
                 user.level().playSound(null, user.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
-                user.displayClientMessage(Component.literal("Cargando a " + entity.getName().getString()).withStyle(ChatFormatting.GOLD), true);
+                user.sendOverlayMessage(Component.literal("Cargando a " + entity.getName().getString()).withStyle(ChatFormatting.GOLD));
             }
             return InteractionResult.SUCCESS;
         }
@@ -56,7 +56,7 @@ public class CarryHarnessItem extends Item {
         passenger.stopRiding();
         syncPassengers(carrier);
         carrier.level().playSound(null, carrier.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1.0F, 0.7F);
-        carrier.displayClientMessage(Component.literal("Has bajado a " + passenger.getName().getString()).withStyle(ChatFormatting.YELLOW), true);
+        carrier.sendOverlayMessage(Component.literal("Has bajado a " + passenger.getName().getString()).withStyle(ChatFormatting.YELLOW));
     }
 
     private void syncPassengers(Player carrier) {

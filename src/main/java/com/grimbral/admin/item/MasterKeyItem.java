@@ -4,6 +4,7 @@ import com.grimbral.admin.state.GrimbralServerState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -26,17 +27,17 @@ public class MasterKeyItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
-        if (level.isClientSide() || level.getServer() == null) return InteractionResult.CONSUME;
+        if (level.isClientSide() || !(level instanceof ServerLevel sl)) return InteractionResult.CONSUME;
         Player player = context.getPlayer();
         if (player == null) return InteractionResult.PASS;
         BlockPos pos = context.getClickedPos();
-        GrimbralServerState state = GrimbralServerState.get(level.getServer());
-        String key = level.dimension().location() + "@" + pos.asLong();
+        GrimbralServerState state = GrimbralServerState.get(sl.getServer());
+        String key = level.dimension().identifier() + "@" + pos.asLong();
 
         if (player.isShiftKeyDown() && state.isLocked(key)) {
             state.unlock(key);
             level.playSound(null, pos, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0F, 1.3F);
-            player.displayClientMessage(Component.literal("Cerradura retirada definitivamente.").withStyle(ChatFormatting.GOLD), true);
+            player.sendOverlayMessage(Component.literal("Cerradura retirada definitivamente.").withStyle(ChatFormatting.GOLD));
             return InteractionResult.SUCCESS;
         }
 

@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -63,7 +63,7 @@ public class StormScepterItem extends Item {
         EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(user, start, searchEnd, searchBox, e -> !e.isSpectator() && e.isAlive(), distLimit * distLimit);
         Vec3 targetPos = entityHit != null ? entityHit.getLocation() : blockHit.getLocation();
 
-        LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(serverLevel, EntitySpawnReason.TRIGGERED);
+        LightningBolt lightning = EntityTypes.LIGHTNING_BOLT.create(serverLevel, EntitySpawnReason.TRIGGERED);
         if (lightning != null) {
             lightning.snapTo(targetPos.x, targetPos.y, targetPos.z);
             serverLevel.addFreshEntity(lightning);

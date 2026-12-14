@@ -3,6 +3,7 @@ package com.grimbral.admin.item;
 import com.grimbral.admin.state.GrimbralServerState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -25,17 +26,17 @@ public class SpectralEyeItem extends Item {
 
     @Override
     public InteractionResult use(Level level, Player user, InteractionHand hand) {
-        if (!level.isClientSide() && user instanceof ServerPlayer sp) {
-            GrimbralServerState state = GrimbralServerState.get(sp.getServer());
-            boolean active = state.toggleSpectral(sp.getUUID(), sp.getServer());
+        if (!level.isClientSide() && user instanceof ServerPlayer sp && level instanceof ServerLevel sl) {
+            GrimbralServerState state = GrimbralServerState.get(sl.getServer());
+            boolean active = state.toggleSpectral(sp.getUUID(), sl.getServer());
             if (active) {
                 sp.setSilent(true);
-                sp.displayClientMessage(Component.literal("Ojo Espectral ACTIVADO: Invisibilidad absoluta.").withStyle(ChatFormatting.DARK_AQUA), true);
+                sp.sendOverlayMessage(Component.literal("Ojo Espectral ACTIVADO: Invisibilidad absoluta.").withStyle(ChatFormatting.DARK_AQUA));
                 level.playSound(null, sp.blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 0.6F);
             } else {
                 sp.removeEffect(MobEffects.INVISIBILITY);
                 sp.setSilent(false);
-                sp.displayClientMessage(Component.literal("Ojo Espectral DESACTIVADO.").withStyle(ChatFormatting.GRAY), true);
+                sp.sendOverlayMessage(Component.literal("Ojo Espectral DESACTIVADO.").withStyle(ChatFormatting.GRAY));
                 level.playSound(null, sp.blockPosition(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 0.8F, 1.2F);
             }
             return InteractionResult.SUCCESS;

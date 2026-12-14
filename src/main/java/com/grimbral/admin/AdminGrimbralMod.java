@@ -9,18 +9,20 @@ import com.grimbral.admin.network.GrimbralNetworking;
 import com.grimbral.admin.state.GrimbralServerState;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -41,6 +43,10 @@ public class AdminGrimbralMod implements ModInitializer {
     public static final String MOD_ID = "admin_grimbral";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+
     public static final SoundEvent SOUND_DROP_RUMBLE = registerSound("drop_rumble");
     public static final SoundEvent SOUND_DROP_SCREAM = registerSound("drop_scream");
     public static final SoundEvent SOUND_DROP_OPEN = registerSound("drop_open");
@@ -59,14 +65,14 @@ public class AdminGrimbralMod implements ModInitializer {
 
     public static final BlockEntityType<GrimbralDropBlockEntity> DROP_BLOCK_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "grimbral_drop_be"),
+            id("grimbral_drop_be"),
             FabricBlockEntityTypeBuilder.create(GrimbralDropBlockEntity::new, DROP_COMMON, DROP_EPIC, DROP_CURSED).build()
     );
 
     public static final CreativeModeTab GRIMBRAL_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "main"),
-            FabricItemGroup.builder()
+            id("main"),
+            FabricCreativeModeTab.builder()
                     .icon(() -> new ItemStack(STORM_SCEPTER))
                     .title(Component.translatable("itemGroup.admin_grimbral.main"))
                     .displayItems((ctx, entries) -> {
@@ -96,7 +102,7 @@ public class AdminGrimbralMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             GrimbralServerState state = GrimbralServerState.get(server);
             for (UUID id : state.getSpectralPlayers()) {
-                var player = server.getPlayerList().getPlayer(id);
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player != null) {
                     player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false, false));
                     player.setSilent(true);
@@ -105,34 +111,35 @@ public class AdminGrimbralMod implements ModInitializer {
         });
 
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
-            if (level.isClientSide() || level.getServer() == null) return InteractionResult.PASS;
+            if (level.isClientSide() || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
             var pos = hitResult.getBlockPos();
-            GrimbralServerState state = GrimbralServerState.get(level.getServer());
-            String key = level.dimension().location() + "@" + pos.asLong();
+            GrimbralServerState state = GrimbralServerState.get(sl.getServer());
+            String key = level.dimension().identifier() + "@" + pos.asLong();
             if (state.isLocked(key)) {
                 ItemStack held = player.getItemInHand(hand);
-                if (held.is(MASTER_KEY) || player.hasPermissions(2)) {
+                if (held.is(MASTER_KEY) || (player instanceof ServerPlayer sp && sp.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))) {
                     if (level.getBlockEntity(pos) instanceof BaseContainerBlockEntity container) {
                         player.openMenu(container);
                         return InteractionResult.SUCCESS;
                     }
                 }
-                player.displayClientMessage(Component.literal("Este contenedor está sellado con un Candado Sombrío.").withStyle(ChatFormatting.DARK_RED), true);
+                player.sendOverlayMessage(Component.literal("Este contenedor está sellado con un Candado Sombrío.").withStyle(ChatFormatting.DARK_RED));
                 return InteractionResult.FAIL;
             }
             return InteractionResult.PASS;
         });
 
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, blockState, blockEntity) -> {
-            if (level.isClientSide() || level.getServer() == null) return true;
-            GrimbralServerState state = GrimbralServerState.get(level.getServer());
-            String key = level.dimension().location() + "@" + pos.asLong();
+            if (level.isClientSide() || !(level instanceof ServerLevel sl)) return true;
+            GrimbralServerState state = GrimbralServerState.get(sl.getServer());
+            String key = level.dimension().identifier() + "@" + pos.asLong();
             if (state.isLocked(key)) {
-                if (player.hasPermissions(2) || player.getMainHandItem().is(MASTER_KEY)) {
+                boolean isOp = player instanceof ServerPlayer sp && sp.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+                if (isOp || player.getMainHandItem().is(MASTER_KEY)) {
                     state.unlock(key);
                     return true;
                 }
-                player.displayClientMessage(Component.literal("No puedes romper un bloque sellado.").withStyle(ChatFormatting.RED), true);
+                player.sendOverlayMessage(Component.literal("No puedes romper un bloque sellado.").withStyle(ChatFormatting.RED));
                 return false;
             }
             return true;
@@ -140,7 +147,7 @@ public class AdminGrimbralMod implements ModInitializer {
     }
 
     private static Item.Properties itemProps(String name) {
-        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, name)));
+        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name)));
     }
 
     private static BlockBehaviour.Properties blockProps(String name) {
@@ -148,22 +155,22 @@ public class AdminGrimbralMod implements ModInitializer {
                 .strength(-1.0F, 3600000.0F)
                 .sound(SoundType.SCULK)
                 .lightLevel(s -> 7)
-                .setId(ResourceKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(MOD_ID, name)));
+                .setId(ResourceKey.create(Registries.BLOCK, id(name)));
     }
 
     private static Item registerItem(String name, Item item) {
-        return Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, name), item);
+        return Registry.register(BuiltInRegistries.ITEM, id(name), item);
     }
 
     private static Block registerBlock(String name, Block block) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
-        Registry.register(BuiltInRegistries.BLOCK, id, block);
-        Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, itemProps(name).rarity(Rarity.EPIC)));
+        Identifier blockId = id(name);
+        Registry.register(BuiltInRegistries.BLOCK, blockId, block);
+        Registry.register(BuiltInRegistries.ITEM, blockId, new BlockItem(block, itemProps(name).rarity(Rarity.EPIC)));
         return block;
     }
 
     private static SoundEvent registerSound(String name) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
-        return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
+        Identifier soundId = id(name);
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, soundId, SoundEvent.createVariableRangeEvent(soundId));
     }
 }

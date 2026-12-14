@@ -21,8 +21,8 @@ public class GameRendererMixin {
             float power = AdminGrimbralClient.shakeIntensity * 1.4F;
             float rx = (SHAKE_RAND.nextFloat() - 0.5F) * power;
             float rz = (SHAKE_RAND.nextFloat() - 0.5F) * power;
-            poseStack.mulPose(Axis.XP.rotationDegrees(rx));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(rz));
+            poseStack.rotate(Axis.XP.rotationDegrees(rx));
+            poseStack.rotate(Axis.ZP.rotationDegrees(rz));
         }
     }
 }

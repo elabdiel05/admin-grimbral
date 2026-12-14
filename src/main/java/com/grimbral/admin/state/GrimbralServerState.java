@@ -1,5 +1,6 @@
 package com.grimbral.admin.state;
 
+import com.grimbral.admin.AdminGrimbralMod;
 import com.grimbral.admin.network.GrimbralNetworking;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -31,7 +32,7 @@ public class GrimbralServerState extends SavedData {
     }));
 
     public static final SavedDataType<GrimbralServerState> TYPE = new SavedDataType<>(
-            "admin_grimbral_state",
+            AdminGrimbralMod.id("state"),
             GrimbralServerState::new,
             CODEC,
             null
