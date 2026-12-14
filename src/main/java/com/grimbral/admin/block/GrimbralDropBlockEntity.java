@@ -11,6 +11,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -350,7 +351,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, geyserBox)) {
                 Vec3 vel = player.getDeltaMovement();
                 player.setDeltaMovement(vel.x * 1.15, 0.92, vel.z * 1.15);
-                player.hurtMarked = true;
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
                 player.igniteForSeconds(2);
             }
         }
@@ -381,7 +382,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             double strength = Math.max(0.75, 1.55 - (horizDist * 0.12));
 
             player.setDeltaMovement(nx * strength, 0.52, nz * strength);
-            player.hurtMarked = true;
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
             player.igniteForSeconds(2);
             player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 60, 0, false, false));
         }
@@ -844,22 +845,15 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         }
         return new ChestMenu(MenuType.GENERIC_9x3, syncId, playerInventory, this, 3) {
             @Override
-            public ItemStack quickMoveStack(Player quickPlayer, int index) {
-                ItemStack moved = super.quickMoveStack(quickPlayer, index);
-                if (!moved.isEmpty() && index < CONTAINER_SIZE) {
-                    GrimbralDropBlockEntity.this.applyCursedGreedMark(quickPlayer);
-                }
-                return moved;
-            }
-
-            @Override
-            public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player clickPlayer) {
-                ItemStack before = (slotId >= 0 && slotId < CONTAINER_SIZE) ? getSlot(slotId).getItem().copy() : ItemStack.EMPTY;
-                super.clicked(slotId, button, clickType, clickPlayer);
-                if (!before.isEmpty() && slotId >= 0 && slotId < CONTAINER_SIZE) {
-                    ItemStack after = getSlot(slotId).getItem();
-                    if (after.isEmpty() || after.getCount() < before.getCount()) {
-                        GrimbralDropBlockEntity.this.applyCursedGreedMark(clickPlayer);
+            public void broadcastChanges() {
+                super.broadcastChanges();
+                if (!GrimbralDropBlockEntity.this.lootedGlowTriggered
+                        && GrimbralDropBlockEntity.this.tier == DropLootConfig.Tier.CURSED) {
+                    for (int i = 0; i < CONTAINER_SIZE; i++) {
+                        if (getSlot(i).getItem().isEmpty()) {
+                            GrimbralDropBlockEntity.this.applyCursedGreedMark(player);
+                            break;
+                        }
                     }
                 }
             }
