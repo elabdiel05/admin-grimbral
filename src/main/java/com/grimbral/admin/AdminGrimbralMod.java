@@ -6,13 +6,11 @@ import com.grimbral.admin.command.GrimbralCommands;
 import com.grimbral.admin.config.DropLootConfig;
 import com.grimbral.admin.item.*;
 import com.grimbral.admin.network.GrimbralNetworking;
-import com.grimbral.admin.state.GrimbralServerState;
+import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
@@ -21,156 +19,132 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.*;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.UUID;
+import java.util.function.Function;
 
 public class AdminGrimbralMod implements ModInitializer {
     public static final String MOD_ID = "admin_grimbral";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+    public static SoundEvent SOUND_DROP_RUMBLE;
+    public static SoundEvent SOUND_DROP_SCREAM;
+    public static SoundEvent SOUND_DROP_OPEN;
+    public static SoundEvent SOUND_SPECTRAL_PULSE;
+    public static SoundEvent SOUND_STORM_ZAP;
+
+    public static Item TP_COMPASS;
+    public static Item HEAL_WAND;
+    public static Item SPECTRAL_EYE;
+    public static Item MASTER_KEY;
+    public static Item LOCK_PADLOCK;
+    public static Item CARRY_HARNESS;
+    public static Item STORM_SCEPTER;
+
+    public static Block DROP_COMMON_BLOCK;
+    public static Block DROP_EPIC_BLOCK;
+    public static Block DROP_CURSED_BLOCK;
+    public static BlockEntityType<GrimbralDropBlockEntity> DROP_BLOCK_ENTITY;
+
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
-    public static final SoundEvent SOUND_DROP_RUMBLE = registerSound("drop_rumble");
-    public static final SoundEvent SOUND_DROP_SCREAM = registerSound("drop_scream");
-    public static final SoundEvent SOUND_DROP_OPEN = registerSound("drop_open");
-
-    public static final Item TP_COMPASS = registerItem("tp_compass", new TpCompassItem(itemProps("tp_compass").stacksTo(1).rarity(Rarity.EPIC)));
-    public static final Item HEAL_WAND = registerItem("heal_wand", new HealWandItem(itemProps("heal_wand").stacksTo(1).rarity(Rarity.RARE)));
-    public static final Item SPECTRAL_EYE = registerItem("spectral_eye", new SpectralEyeItem(itemProps("spectral_eye").stacksTo(1).rarity(Rarity.EPIC)));
-    public static final Item MASTER_KEY = registerItem("master_key", new MasterKeyItem(itemProps("master_key").stacksTo(1).rarity(Rarity.EPIC)));
-    public static final Item LOCK_PADLOCK = registerItem("lock_padlock", new LockPadlockItem(itemProps("lock_padlock").stacksTo(16).rarity(Rarity.UNCOMMON)));
-    public static final Item CARRY_HARNESS = registerItem("carry_harness", new CarryHarnessItem(itemProps("carry_harness").stacksTo(1).rarity(Rarity.RARE)));
-    public static final Item STORM_SCEPTER = registerItem("storm_scepter", new StormScepterItem(itemProps("storm_scepter").stacksTo(1).rarity(Rarity.EPIC)));
-
-    public static final Block DROP_COMMON = registerBlock("drop_common", new GrimbralDropBlock(blockProps("drop_common"), DropLootConfig.Tier.COMMON));
-    public static final Block DROP_EPIC = registerBlock("drop_epic", new GrimbralDropBlock(blockProps("drop_epic"), DropLootConfig.Tier.EPIC));
-    public static final Block DROP_CURSED = registerBlock("drop_cursed", new GrimbralDropBlock(blockProps("drop_cursed"), DropLootConfig.Tier.CURSED));
-
-    public static final BlockEntityType<GrimbralDropBlockEntity> DROP_BLOCK_ENTITY = Registry.register(
-            BuiltInRegistries.BLOCK_ENTITY_TYPE,
-            id("grimbral_drop_be"),
-            FabricBlockEntityTypeBuilder.create(GrimbralDropBlockEntity::new, DROP_COMMON, DROP_EPIC, DROP_CURSED).build()
-    );
-
-    public static final CreativeModeTab GRIMBRAL_TAB = Registry.register(
-            BuiltInRegistries.CREATIVE_MODE_TAB,
-            id("main"),
-            FabricCreativeModeTab.builder()
-                    .icon(() -> new ItemStack(STORM_SCEPTER))
-                    .title(Component.translatable("itemGroup.admin_grimbral.main"))
-                    .displayItems((ctx, entries) -> {
-                        entries.accept(TP_COMPASS);
-                        entries.accept(HEAL_WAND);
-                        entries.accept(SPECTRAL_EYE);
-                        entries.accept(MASTER_KEY);
-                        entries.accept(LOCK_PADLOCK);
-                        entries.accept(CARRY_HARNESS);
-                        entries.accept(STORM_SCEPTER);
-                        entries.accept(DROP_COMMON);
-                        entries.accept(DROP_EPIC);
-                        entries.accept(DROP_CURSED);
-                    })
-                    .build()
-    );
-
     @Override
     public void onInitialize() {
-        DropLootConfig.load();
-        GrimbralNetworking.registerPayloads();
-        GrimbralNetworking.registerServerReceivers();
+        SOUND_DROP_RUMBLE = registerSound("drop_rumble");
+        SOUND_DROP_SCREAM = registerSound("drop_scream");
+        SOUND_DROP_OPEN = registerSound("drop_open");
+        SOUND_SPECTRAL_PULSE = registerSound("spectral_pulse");
+        SOUND_STORM_ZAP = registerSound("storm_zap");
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                GrimbralCommands.register(dispatcher));
+        TP_COMPASS = registerItem("tp_compass", p -> new TpCompassItem(p.stacksTo(1).rarity(Rarity.RARE)));
+        HEAL_WAND = registerItem("heal_wand", p -> new HealWandItem(p.stacksTo(1).rarity(Rarity.UNCOMMON)));
+        SPECTRAL_EYE = registerItem("spectral_eye", p -> new SpectralEyeItem(p.stacksTo(1).rarity(Rarity.UNCOMMON)));
+        MASTER_KEY = registerItem("master_key", p -> new MasterKeyItem(p.stacksTo(1).rarity(Rarity.EPIC)));
+        LOCK_PADLOCK = registerItem("lock_padlock", p -> new LockPadlockItem(p.stacksTo(16).rarity(Rarity.UNCOMMON)));
+        CARRY_HARNESS = registerItem("carry_harness", p -> new CarryHarnessItem(p.stacksTo(1).rarity(Rarity.RARE)));
+        STORM_SCEPTER = registerItem("storm_scepter", p -> new StormScepterItem(p.stacksTo(1).rarity(Rarity.EPIC)));
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            GrimbralServerState state = GrimbralServerState.get(server);
-            for (UUID id : state.getSpectralPlayers()) {
-                ServerPlayer player = server.getPlayerList().getPlayer(id);
-                if (player != null) {
-                    player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false, false));
-                    player.setSilent(true);
-                }
-            }
-        });
+        DROP_COMMON_BLOCK = registerDropBlock("drop_common", DropLootConfig.Tier.COMMON);
+        DROP_EPIC_BLOCK = registerDropBlock("drop_epic", DropLootConfig.Tier.EPIC);
+        DROP_CURSED_BLOCK = registerDropBlock("drop_cursed", DropLootConfig.Tier.CURSED);
 
-        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
-            if (level.isClientSide() || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
-            var pos = hitResult.getBlockPos();
-            GrimbralServerState state = GrimbralServerState.get(sl.getServer());
-            String key = level.dimension().identifier() + "@" + pos.asLong();
-            if (state.isLocked(key)) {
-                ItemStack held = player.getItemInHand(hand);
-                if (held.is(MASTER_KEY) || (player instanceof ServerPlayer sp && sp.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))) {
-                    if (level.getBlockEntity(pos) instanceof BaseContainerBlockEntity container) {
-                        player.openMenu(container);
-                        return InteractionResult.SUCCESS;
-                    }
-                }
-                player.sendOverlayMessage(Component.literal("Este contenedor está sellado con un Candado Sombrío.").withStyle(ChatFormatting.DARK_RED));
-                return InteractionResult.FAIL;
-            }
-            return InteractionResult.PASS;
-        });
+        DROP_BLOCK_ENTITY = Registry.register(
+                BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                id("grimbral_drop_be"),
+                FabricBlockEntityTypeBuilder.create(GrimbralDropBlockEntity::new,
+                        DROP_COMMON_BLOCK, DROP_EPIC_BLOCK, DROP_CURSED_BLOCK).build()
+        );
 
-        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, blockState, blockEntity) -> {
-            if (level.isClientSide() || !(level instanceof ServerLevel sl)) return true;
-            GrimbralServerState state = GrimbralServerState.get(sl.getServer());
-            String key = level.dimension().identifier() + "@" + pos.asLong();
-            if (state.isLocked(key)) {
-                boolean isOp = player instanceof ServerPlayer sp && sp.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
-                if (isOp || player.getMainHandItem().is(MASTER_KEY)) {
-                    state.unlock(key);
-                    return true;
-                }
-                player.sendOverlayMessage(Component.literal("No puedes romper un bloque sellado.").withStyle(ChatFormatting.RED));
+        CreativeModeTab tab = FabricCreativeModeTab.builder()
+                .icon(() -> new ItemStack(STORM_SCEPTER))
+                .title(Component.literal("Admin Grimbral"))
+                .displayItems((params, output) -> {
+                    output.accept(TP_COMPASS);
+                    output.accept(HEAL_WAND);
+                    output.accept(SPECTRAL_EYE);
+                    output.accept(MASTER_KEY);
+                    output.accept(LOCK_PADLOCK);
+                    output.accept(CARRY_HARNESS);
+                    output.accept(STORM_SCEPTER);
+                    output.accept(DROP_COMMON_BLOCK);
+                    output.accept(DROP_EPIC_BLOCK);
+                    output.accept(DROP_CURSED_BLOCK);
+                })
+                .build();
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("main"), tab);
+
+        // Protección: Nadie sin OP puede romper bloques dentro del volcán del Drop
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (!world.isClientSide() && !player.hasPermissions(2) && VolcanoProtectionManager.isProtected(world, pos)) {
+                player.sendOverlayMessage(Component.literal("¡No puedes romper los bloques del Volcán Grimbral!").withStyle(ChatFormatting.DARK_RED));
                 return false;
             }
             return true;
         });
-    }
 
-    private static Item.Properties itemProps(String name) {
-        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name)));
-    }
-
-    private static BlockBehaviour.Properties blockProps(String name) {
-        return BlockBehaviour.Properties.ofFullCopy(Blocks.CHEST)
-                .strength(-1.0F, 3600000.0F)
-                .sound(SoundType.SCULK)
-                .lightLevel(s -> 7)
-                .setId(ResourceKey.create(Registries.BLOCK, id(name)));
-    }
-
-    private static Item registerItem(String name, Item item) {
-        return Registry.register(BuiltInRegistries.ITEM, id(name), item);
-    }
-
-    private static Block registerBlock(String name, Block block) {
-        Identifier blockId = id(name);
-        Registry.register(BuiltInRegistries.BLOCK, blockId, block);
-        Registry.register(BuiltInRegistries.ITEM, blockId, new BlockItem(block, itemProps(name).rarity(Rarity.EPIC)));
-        return block;
+        GrimbralNetworking.registerPayloads();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> GrimbralCommands.register(dispatcher));
     }
 
     private static SoundEvent registerSound(String name) {
         Identifier soundId = id(name);
         return Registry.register(BuiltInRegistries.SOUND_EVENT, soundId, SoundEvent.createVariableRangeEvent(soundId));
+    }
+
+    private static Item registerItem(String name, Function<Item.Properties, Item> factory) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
+        Item item = factory.apply(new Item.Properties().setId(key));
+        return Registry.register(BuiltInRegistries.ITEM, key, item);
+    }
+
+    private static Block registerDropBlock(String name, DropLootConfig.Tier tier) {
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id(name));
+        Block block = new GrimbralDropBlock(
+                BlockBehaviour.Properties.of()
+                        .setId(blockKey)
+                        .strength(-1.0F, 3600000.0F)
+                        .sound(SoundType.NETHERITE_BLOCK)
+                        .lightLevel(state -> 12),
+                tier
+        );
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id(name));
+        BlockItem blockItem = new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
+        Registry.register(BuiltInRegistries.ITEM, itemKey, blockItem);
+        return block;
     }
 }

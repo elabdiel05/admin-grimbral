@@ -1,14 +1,12 @@
 {
   "required": true,
-  "minVersion": "0.8",
   "package": "com.grimbral.admin.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ServerPlayerMixin"
+    "PlayerDropMixin"
   ],
   "client": [
-    "GameRendererMixin",
-    "AvatarRendererMixin"
+    "GameRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

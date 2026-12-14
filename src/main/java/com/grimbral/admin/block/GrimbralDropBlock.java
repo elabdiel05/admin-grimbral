@@ -43,7 +43,7 @@ public class GrimbralDropBlock extends Block implements EntityBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GrimbralDropBlockEntity be) {
             be.prepareSetup(tier);
             if (placer instanceof Player player) {
-                player.sendOverlayMessage(Component.literal("Coloca el loot y cierra el cofre para lanzar el Drop.").withStyle(ChatFormatting.GOLD));
+                player.sendOverlayMessage(Component.literal("Coloca el loot y cierra el cofre para lanzar el Volcán.").withStyle(ChatFormatting.GOLD));
                 player.openMenu(be);
             }
         }

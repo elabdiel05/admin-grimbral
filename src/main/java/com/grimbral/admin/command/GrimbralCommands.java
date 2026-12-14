@@ -1,80 +1,91 @@
 package com.grimbral.admin.command;
 
+import com.grimbral.admin.AdminGrimbralMod;
+import com.grimbral.admin.block.GrimbralDropBlockEntity;
 import com.grimbral.admin.config.DropLootConfig;
-import com.grimbral.admin.state.GrimbralServerState;
+import com.grimbral.admin.util.RoleplayerItemHelper;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.Heightmap;
 
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 public class GrimbralCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("identidad")
-                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.literal("ocultar")
-                        .then(Commands.argument("jugador", EntityArgument.player())
-                                .executes(ctx -> setAlias(ctx.getSource(), EntityArgument.getPlayer(ctx, "jugador"), "Desconocido"))
-                                .then(Commands.argument("alias", StringArgumentType.greedyString())
-                                        .executes(ctx -> setAlias(ctx.getSource(), EntityArgument.getPlayer(ctx, "jugador"), StringArgumentType.getString(ctx, "alias"))))))
-                .then(Commands.literal("mostrar")
-                        .then(Commands.argument("jugador", EntityArgument.player())
-                                .executes(ctx -> clearAlias(ctx.getSource(), EntityArgument.getPlayer(ctx, "jugador")))))
-        );
-
+        // Comando /grimbraldrop
         dispatcher.register(Commands.literal("grimbraldrop")
-                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.literal("guardar")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("spawn")
                         .then(Commands.argument("tier", StringArgumentType.word())
-                                .executes(ctx -> saveLootFromHotbar(ctx.getSource(), StringArgumentType.getString(ctx, "tier")))))
-                .then(Commands.literal("recargar")
-                        .executes(ctx -> {
-                            DropLootConfig.load();
-                            ctx.getSource().sendSuccess(() -> Component.literal("Configuración de drops recargada.").withStyle(ChatFormatting.GREEN), true);
-                            return 1;
-                        }))
-        );
+                                .suggests((ctx, builder) -> {
+                                    builder.suggest("common");
+                                    builder.suggest("epic");
+                                    builder.suggest("cursed");
+                                    return builder.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    String t = StringArgumentType.getString(ctx, "tier").toUpperCase();
+                                    DropLootConfig.Tier tier;
+                                    try { tier = DropLootConfig.Tier.valueOf(t); } catch (Exception e) { tier = DropLootConfig.Tier.COMMON; }
+                                    ServerLevel level = ctx.getSource().getLevel();
+                                    BlockPos origin = BlockPos.containing(ctx.getSource().getPosition());
+                                    int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, origin.getX(), origin.getZ());
+                                    BlockPos pos = new BlockPos(origin.getX(), y, origin.getZ());
+
+                                    Block dropBlock = switch (tier) {
+                                        case COMMON -> AdminGrimbralMod.DROP_COMMON_BLOCK;
+                                        case EPIC -> AdminGrimbralMod.DROP_EPIC_BLOCK;
+                                        case CURSED -> AdminGrimbralMod.DROP_CURSED_BLOCK;
+                                    };
+                                    level.setBlockAndUpdate(pos, dropBlock.defaultBlockState());
+                                    if (level.getBlockEntity(pos) instanceof GrimbralDropBlockEntity be) {
+                                        be.prepareSetup(tier);
+                                        be.startSequence(level);
+                                    }
+                                    return 1;
+                                })))
+                .then(Commands.literal("timer")
+                        .then(Commands.argument("seconds", IntegerArgumentType.integer(3, 600))
+                                .executes(ctx -> {
+                                    int sec = IntegerArgumentType.getInteger(ctx, "seconds");
+                                    DropLootConfig.setSequenceSeconds(sec);
+                                    ctx.getSource().sendSuccess(() -> Component.literal("Duración del Drop ajustada a " + sec + "s.").withStyle(ChatFormatting.GREEN), true);
+                                    return 1;
+                                }))));
+
+        // Comando /roleplayer items [jugador]
+        dispatcher.register(Commands.literal("roleplayer")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("items")
+                        .executes(ctx -> giveRoleplayerKit(ctx.getSource(), List.of(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.argument("target", EntityArgument.players())
+                                .executes(ctx -> giveRoleplayerKit(ctx.getSource(), EntityArgument.getPlayers(ctx, "target"))))));
     }
 
-    private static int setAlias(CommandSourceStack src, ServerPlayer target, String alias) {
-        GrimbralServerState state = GrimbralServerState.get(src.getServer());
-        state.setDisguise(target.getUUID(), alias, src.getServer());
-        src.sendSuccess(() -> Component.literal("Identidad de " + target.getGameProfile().name() + " ocultada como '" + alias + "'.").withStyle(ChatFormatting.DARK_PURPLE), true);
-        return 1;
-    }
+    private static int giveRoleplayerKit(CommandSourceStack source, Collection<ServerPlayer> targets) {
+        for (ServerPlayer player : targets) {
+            ItemStack compass = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.TP_COMPASS));
+            ItemStack hook = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.HEAL_WAND));
+            ItemStack invis = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.SPECTRAL_EYE));
 
-    private static int clearAlias(CommandSourceStack src, ServerPlayer target) {
-        GrimbralServerState state = GrimbralServerState.get(src.getServer());
-        state.setDisguise(target.getUUID(), null, src.getServer());
-        src.sendSuccess(() -> Component.literal("Identidad real restaurada para " + target.getGameProfile().name() + ".").withStyle(ChatFormatting.GREEN), true);
-        return 1;
-    }
-
-    private static int saveLootFromHotbar(CommandSourceStack src, String tierStr) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null) return 0;
-        DropLootConfig.Tier tier;
-        try {
-            tier = DropLootConfig.Tier.valueOf(tierStr.toUpperCase());
-        } catch (Exception e) {
-            src.sendFailure(Component.literal("Tier inválido. Usa: COMMON, EPIC o CURSED."));
-            return 0;
+            player.getInventory().add(compass);
+            player.getInventory().add(hook);
+            player.getInventory().add(invis);
+            player.sendSystemMessage(Component.literal("[Roleplayer] Has recibido tu kit de rol (no dropeable).").withStyle(ChatFormatting.DARK_PURPLE));
         }
-        List<ItemStack> items = new ArrayList<>();
-        for (int i = 0; i < 9; i++) {
-            ItemStack s = player.getInventory().getItem(i);
-            if (!s.isEmpty()) items.add(s.copy());
-        }
-        DropLootConfig.setTierLoot(tier, items);
-        src.sendSuccess(() -> Component.literal("Loot guardado en tier " + tier.name() + " desde tu barra rápida.").withStyle(ChatFormatting.GOLD), true);
-        return 1;
+        source.sendSuccess(() -> Component.literal("Kit de Roleplayer entregado a " + targets.size() + " jugador(es).").withStyle(ChatFormatting.GREEN), true);
+        return targets.size();
     }
 }
