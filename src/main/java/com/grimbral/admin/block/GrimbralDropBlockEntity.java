@@ -57,9 +57,7 @@ public class GrimbralDropBlockEntity extends RandomizableContainerBlockEntity {
         setChanged();
     }
 
-    @Override
-    public void stopOpen(Player player) {
-        super.stopOpen(player);
+    public void onMenuClosed() {
         if (this.preparing && level instanceof ServerLevel sl) {
             startSequence(sl);
         }
@@ -269,7 +267,13 @@ public class GrimbralDropBlockEntity extends RandomizableContainerBlockEntity {
 
     @Override
     protected AbstractContainerMenu createMenu(int syncId, Inventory playerInventory) {
-        return ChestMenu.threeRows(syncId, playerInventory, this);
+        return new ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x3, syncId, playerInventory, this, 3) {
+            @Override
+            public void removed(Player player) {
+                super.removed(player);
+                GrimbralDropBlockEntity.this.onMenuClosed();
+            }
+        };
     }
 
     @Override
