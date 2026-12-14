@@ -1,4 +1,4 @@
-name: Build Admin Grimbral (26.3)
+name: Build Admin Grimbral (26.1.2)
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -28,5 +28,5 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: admin-grimbral-26.3
+          name: admin-grimbral-26.1.2
           path: build/libs/*.jar

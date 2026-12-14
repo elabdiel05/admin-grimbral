@@ -31,7 +31,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -150,7 +149,7 @@ public class GrimbralEventManager {
         MinecraftServer srv = level.getServer();
         srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack().withSuppressedOutput(), "time set midnight");
         srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack().withSuppressedOutput(), "gamerule pvp true");
-        level.getGameRules().set(GameRules.ADVANCE_TIME, false, srv);
+        srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack().withSuppressedOutput(), "gamerule doDaylightCycle false");
 
         cinematicPulse(level, 1.6F, 45, SoundEvents.WITHER_SPAWN, 0.55F);
         broadcastOverlay(level.getServer(), Component.literal("☠ LA PURGA HA COMENZADO (" + minutes + " MIN) — NO TE ESCONDAS ☠")
@@ -195,7 +194,7 @@ public class GrimbralEventManager {
 
         if (eventLevel != null) {
             if (activeEvent == EventType.PURGA) {
-                eventLevel.getGameRules().set(GameRules.ADVANCE_TIME, true, server);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "gamerule doDaylightCycle true");
             }
             for (ServerPlayer p : eventLevel.players()) {
                 p.removeEffect(MobEffects.GLOWING);
