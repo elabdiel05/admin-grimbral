@@ -256,7 +256,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
     }
 
     private void spawnVisualLightning(ServerLevel level, double x, double y, double z) {
-        LightningBolt bolt = EntityType.LIGHTNING.create(level, EntitySpawnReason.EVENT);
+        LightningBolt bolt = (LightningBolt) EntityType.byString("minecraft:lightning_bolt").map(t -> t.create(level, EntitySpawnReason.EVENT)).orElse(null);
         if (bolt != null) {
             bolt.setPos(x, y, z);
             bolt.setVisualOnly(true);
