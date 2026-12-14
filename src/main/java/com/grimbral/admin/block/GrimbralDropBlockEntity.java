@@ -5,6 +5,7 @@ import com.grimbral.admin.config.DropLootConfig;
 import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +23,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,13 +39,13 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
 
     private DropLootConfig.Tier tier = DropLootConfig.Tier.COMMON;
     private boolean initialized = false;
-    private boolean landingFinished = false;
+    private boolean preparing = true;
+    private boolean unlocked = false;
     private boolean volcanoGenerated = false;
-    private boolean countdownActive = false;
-    private int ticksRemaining = 0;
+    private int remainingTicks = 0;
     private int selfDestructTicks = -1;
     private int activeViewers = 0;
-    private final List<ItemStack> items = net.minecraft.core.NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
+    private final NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
 
     public GrimbralDropBlockEntity(BlockPos pos, BlockState state) {
         super(AdminGrimbralMod.DROP_BLOCK_ENTITY, pos, state);
@@ -52,11 +54,16 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
     public void prepareSetup(DropLootConfig.Tier tier) {
         this.tier = tier;
         this.initialized = true;
-        this.landingFinished = false;
+        this.preparing = true;
+        this.unlocked = false;
         this.volcanoGenerated = false;
-        this.countdownActive = false;
         this.selfDestructTicks = -1;
-        this.ticksRemaining = DropLootConfig.getSequenceTicks();
+        this.remainingTicks = DropLootConfig.getSequenceTicks();
+        this.items.clear();
+        setChanged();
+    }
+
+    public void fillDefaultLoot() {
         this.items.clear();
         List<ItemStack> loot = DropLootConfig.buildLoot(tier);
         for (int i = 0; i < Math.min(loot.size(), CONTAINER_SIZE); i++) {
@@ -66,29 +73,46 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
     }
 
     public void startSequence(ServerLevel level) {
-        this.countdownActive = true;
-        this.ticksRemaining = DropLootConfig.getSequenceTicks();
+        this.preparing = false;
+        this.unlocked = false;
+        this.remainingTicks = DropLootConfig.getSequenceTicks();
+        if (!this.volcanoGenerated) {
+            this.volcanoGenerated = true;
+            generateTierVolcano(level);
+        }
         setChanged();
-        broadcastToNearby(level, Component.literal("[Suministro " + tier.name() + "] Impacto inminente en "
-                + (ticksRemaining / 20) + "s en X:" + worldPosition.getX() + " Z:" + worldPosition.getZ())
+        broadcastToNearby(level, Component.literal("[Suministro " + tier.name() + "] ¡Un volcán ha emergido en X:"
+                + worldPosition.getX() + " Z:" + worldPosition.getZ() + "! El sello cederá en " + (remainingTicks / 20) + "s.")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
     }
 
-    public boolean isLandingFinished() {
-        return landingFinished;
+    public boolean isPreparing() {
+        return preparing;
     }
 
-    public static void serverTick(Level level, BlockPos pos, BlockState state, GrimbralDropBlockEntity be) {
+    public boolean isUnlocked() {
+        return unlocked;
+    }
+
+    public int getRemainingTicks() {
+        return remainingTicks;
+    }
+
+    public static void tick(Level level, BlockPos pos, BlockState state, GrimbralDropBlockEntity be) {
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         if (!be.initialized) {
             be.prepareSetup(DropLootConfig.Tier.COMMON);
+            be.fillDefaultLoot();
+            be.startSequence(serverLevel);
         }
 
-        // Fase 1: Descenso / caída orbital
-        if (be.countdownActive && !be.landingFinished) {
-            if (be.ticksRemaining > 0) {
-                if (be.ticksRemaining % 10 == 0) {
+        if (be.preparing) return;
+
+        // Fase 1: Cuenta regresiva del sello volcánico
+        if (!be.unlocked) {
+            if (be.remainingTicks > 0) {
+                if (be.remainingTicks % 10 == 0) {
                     serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
                             pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5,
                             8, 0.4, 1.5, 0.4, 0.02);
@@ -96,20 +120,19 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                             pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                             6, 0.3, 0.4, 0.3, 0.03);
                 }
-                if (be.ticksRemaining % 20 == 0 && be.ticksRemaining <= 100) {
+                if (be.remainingTicks % 20 == 0 && be.remainingTicks <= 100) {
                     serverLevel.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.0F, 1.5F);
                 }
-                be.ticksRemaining--;
+                be.remainingTicks--;
                 be.setChanged();
             } else {
-                be.landingFinished = true;
-                be.countdownActive = false;
+                be.unlocked = true;
                 be.setChanged();
                 serverLevel.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 2.5F, 0.7F);
                 serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                         pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                         2, 0.5, 0.5, 0.5, 0.0);
-                be.broadcastToNearby(serverLevel, Component.literal("[Suministro " + be.tier.name() + "] ¡El suministro ha aterrizado y ya se puede abrir!")
+                be.broadcastToNearby(serverLevel, Component.literal("[Suministro " + be.tier.name() + "] ¡El sello volcánico ha cedido! Ya puedes abrir el suministro.")
                         .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             }
             return;
@@ -139,17 +162,13 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         }
     }
 
-    public void onChestOpened(ServerLevel level, Player player) {
-        if (!volcanoGenerated) {
-            volcanoGenerated = true;
-            generateTierVolcano(level);
-            setChanged();
-        }
-    }
-
     public void onChestClosed(ServerLevel level, Player player) {
-        if (selfDestructTicks < 0) {
-            selfDestructTicks = 20 * 60; // 1 minuto
+        if (this.preparing) {
+            this.startSequence(level);
+            return;
+        }
+        if (this.unlocked && this.selfDestructTicks < 0) {
+            this.selfDestructTicks = 20 * 60; // 1 minuto
             setChanged();
             level.playSound(null, worldPosition, SoundEvents.WITHER_SPAWN, SoundSource.BLOCKS, 1.0F, 1.4F);
             broadcastToNearby(level, Component.literal("[PELIGRO] ¡El núcleo del volcán " + tier.name() + " se ha activado! Explotará en 60 segundos.")
@@ -187,8 +206,13 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             case CURSED -> 8;
         };
 
-        // Registrar zona protegida contra pico de jugadores no-OP
-        VolcanoProtectionManager.protectZone(level, center, maxRadius + 4, peakHeight + 12, craterDepth + 8);
+        VolcanoProtectionManager.registerZone(
+                level,
+                center,
+                maxRadius + 4,
+                center.getY() - craterDepth - 8,
+                center.getY() + peakHeight + 12
+        );
 
         for (int dx = -maxRadius - 3; dx <= maxRadius + 3; dx++) {
             for (int dz = -maxRadius - 3; dz <= maxRadius + 3; dz++) {
@@ -206,7 +230,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
 
                 // Foso perimetral de lava exclusivo del tier CURSED para dificultar acceso
                 if (tier == DropLootConfig.Tier.CURSED && dist >= effectiveRadius - 1.5 && dist <= effectiveRadius + 2.2) {
-                    // Dejar 2 puentes estrechos de obsidiana quebrada para poder cruzar con riesgo
                     double bridgeWave = Math.abs(Math.sin(angle * 1.0 + phaseA));
                     if (bridgeWave > 0.14) {
                         for (int y = -2; y <= 0; y++) {
@@ -221,19 +244,16 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
 
                 if (dist > effectiveRadius) continue;
 
-                // Perfil vertical según distancia al centro
                 int surfaceY;
                 boolean insideCrater = dist < craterRadius + Math.sin(angle * 4.0 + phaseB) * 1.2;
 
                 if (insideCrater) {
-                    // Plataforma central alrededor del cofre
                     double t = dist / Math.max(1.0, craterRadius);
                     surfaceY = (int) Math.round(-craterDepth * (1.0 - t * 0.6));
-                    if (dist <= 2.2) surfaceY = -1; // Base firme bajo el cofre
+                    if (dist <= 2.2) surfaceY = -1;
                 } else {
                     double slopeT = (dist - craterRadius) / Math.max(1.0, (effectiveRadius - craterRadius));
                     slopeT = Math.max(0.0, Math.min(1.0, slopeT));
-                    // CURSED tiene paredes más empinadas y escarpadas cerca de la cima
                     double curve = tier == DropLootConfig.Tier.CURSED
                             ? Math.pow(1.0 - slopeT, 0.72)
                             : (1.0 - slopeT);
@@ -241,7 +261,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                     surfaceY = (int) Math.round(curve * peakHeight + ridgeNoise);
                 }
 
-                // Rellenar columna desde -6 hasta surfaceY
                 for (int y = -6; y <= surfaceY; y++) {
                     BlockPos target = colBase.offset(0, y, 0);
                     if (target.equals(center)) continue;
@@ -249,7 +268,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                     level.setBlock(target, block, 2);
                 }
 
-                // Limpiar aire por encima de la superficie del volcán
                 for (int y = surfaceY + 1; y <= peakHeight + 10; y++) {
                     BlockPos above = colBase.offset(0, y, 0);
                     if (above.equals(center)) continue;
@@ -258,7 +276,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                     }
                 }
 
-                // Fuego azul decorativo y peligroso en terrazas del tier CURSED
+                // Fuego azul en terrazas del tier CURSED
                 if (tier == DropLootConfig.Tier.CURSED && !insideCrater && surfaceY > 4 && rand.nextInt(14) == 0) {
                     BlockPos firePos = colBase.offset(0, surfaceY + 1, 0);
                     if (!firePos.equals(center)) {
@@ -269,7 +287,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             }
         }
 
-        // Generar columnas/espinas naturales en EPIC y CURSED para dificultar el ascenso
+        // Espinas/agujas naturales en EPIC y CURSED para dificultar ascenso
         if (tier != DropLootConfig.Tier.COMMON) {
             int spireCount = tier == DropLootConfig.Tier.CURSED ? 8 : 4;
             for (int i = 0; i < spireCount; i++) {
@@ -297,7 +315,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             }
         }
 
-        // Asegurar que el bloque del cofre siga intacto y visible en el centro
         Block dropBlock = switch (tier) {
             case COMMON -> AdminGrimbralMod.DROP_COMMON_BLOCK;
             case EPIC -> AdminGrimbralMod.DROP_EPIC_BLOCK;
@@ -312,7 +329,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         boolean isTop = (y == surfaceY);
         double riverWave = Math.sin(angle * (tier == DropLootConfig.Tier.CURSED ? 5.0 : 3.0) + phase);
 
-        // Ríos de lava bajando por las grietas
         if (isTop && !insideCrater && dist > 3.5 && riverWave > 0.86) {
             return Blocks.LAVA.defaultBlockState();
         }
@@ -358,7 +374,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         double phaseA = rand.nextDouble() * Math.PI * 2.0;
         double phaseB = rand.nextDouble() * Math.PI * 2.0;
 
-        VolcanoProtectionManager.unprotectZone(level, center);
+        VolcanoProtectionManager.unregisterZone(center);
 
         int craterRadius = switch (tier) {
             case COMMON -> 14;
@@ -376,7 +392,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
             case CURSED -> 36;
         };
 
-        // Limpiar el cofre primero
         level.setBlock(center, Blocks.AIR.defaultBlockState(), 3);
 
         for (int dx = -craterRadius - 4; dx <= craterRadius + 4; dx++) {
@@ -384,7 +399,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 double angle = Math.atan2(dz, dx);
 
-                // Borde irregular del cráter
                 double edgeNoise = Math.sin(angle * 3.0 + phaseA) * (craterRadius * 0.14)
                         + Math.cos(angle * 7.0 + phaseB) * (craterRadius * 0.08);
                 double effectiveR = craterRadius + edgeNoise;
@@ -394,15 +408,12 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                 BlockPos col = center.offset(dx, 0, dz);
 
                 if (dist <= effectiveR) {
-                    // Profundidad parabólica irregular
                     double norm = dist / Math.max(1.0, effectiveR);
                     double depthNoise = Math.sin(dx * 0.35 + phaseA) * 1.4 + Math.cos(dz * 0.35 + phaseB) * 1.4;
                     int holeFloorY = (int) Math.round(-maxDepth * (1.0 - norm * norm) + depthNoise);
-                    // Evitar perforar por debajo de minY + 5
                     int minSafeY = level.getMinY() + 5 - center.getY();
                     holeFloorY = Math.max(minSafeY, holeFloorY);
 
-                    // Vaciar el volcán y excavar el cráter
                     for (int y = holeFloorY + 1; y <= clearHeight; y++) {
                         BlockPos p = col.offset(0, y, 0);
                         if (!level.getBlockState(p).isAir()) {
@@ -410,7 +421,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                         }
                     }
 
-                    // Revestir el suelo del cráter con roca quemada y magma natural (sin patrón repetitivo)
                     for (int layer = 0; layer < 3; layer++) {
                         BlockPos floorPos = col.offset(0, holeFloorY - layer, 0);
                         if (floorPos.getY() <= level.getMinY() + 1) continue;
@@ -418,7 +428,6 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
                         level.setBlock(floorPos, crust, 2);
                     }
                 } else {
-                    // Anillo exterior de escombros quemados alrededor del cráter
                     for (int y = 1; y <= clearHeight; y++) {
                         BlockPos p = col.offset(0, y, 0);
                         if (!level.getBlockState(p).isAir()) {
@@ -466,12 +475,12 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         super.saveAdditional(output);
         output.putString("Tier", tier.name());
         output.putBoolean("Initialized", initialized);
-        output.putBoolean("LandingFinished", landingFinished);
+        output.putBoolean("Preparing", preparing);
+        output.putBoolean("Unlocked", unlocked);
         output.putBoolean("VolcanoGenerated", volcanoGenerated);
-        output.putBoolean("CountdownActive", countdownActive);
-        output.putInt("TicksRemaining", ticksRemaining);
+        output.putInt("RemainingTicks", remainingTicks);
         output.putInt("SelfDestructTicks", selfDestructTicks);
-        ContainerHelper.saveAllItems(output, (net.minecraft.core.NonNullList<ItemStack>) items);
+        ContainerHelper.saveAllItems(output, items);
     }
 
     @Override
@@ -480,12 +489,12 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
         String t = input.getStringOr("Tier", "COMMON");
         try { this.tier = DropLootConfig.Tier.valueOf(t); } catch (Exception e) { this.tier = DropLootConfig.Tier.COMMON; }
         this.initialized = input.getBooleanOr("Initialized", false);
-        this.landingFinished = input.getBooleanOr("LandingFinished", false);
+        this.preparing = input.getBooleanOr("Preparing", true);
+        this.unlocked = input.getBooleanOr("Unlocked", false);
         this.volcanoGenerated = input.getBooleanOr("VolcanoGenerated", false);
-        this.countdownActive = input.getBooleanOr("CountdownActive", false);
-        this.ticksRemaining = input.getIntOr("TicksRemaining", 0);
+        this.remainingTicks = input.getIntOr("RemainingTicks", 0);
         this.selfDestructTicks = input.getIntOr("SelfDestructTicks", -1);
-        ContainerHelper.loadAllItems(input, (net.minecraft.core.NonNullList<ItemStack>) items);
+        ContainerHelper.loadAllItems(input, items);
     }
 
     @Override
@@ -531,10 +540,7 @@ public class GrimbralDropBlockEntity extends BlockEntity implements Container, M
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int syncId, Inventory playerInventory, Player player) {
-        if (this.level instanceof ServerLevel serverLevel) {
-            if (this.activeViewers == 0) {
-                this.onChestOpened(serverLevel, player);
-            }
+        if (this.level instanceof ServerLevel) {
             this.activeViewers++;
         }
         return new ChestMenu(MenuType.GENERIC_9x3, syncId, playerInventory, this, 3) {

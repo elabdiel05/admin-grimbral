@@ -51,6 +51,7 @@ public class GrimbralCommands {
                                     level.setBlockAndUpdate(pos, dropBlock.defaultBlockState());
                                     if (level.getBlockEntity(pos) instanceof GrimbralDropBlockEntity be) {
                                         be.prepareSetup(tier);
+                                        be.fillDefaultLoot();
                                         be.startSequence(level);
                                     }
                                     return 1;
@@ -77,12 +78,12 @@ public class GrimbralCommands {
             ItemStack compass = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.TP_COMPASS));
             ItemStack wand = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.HEAL_WAND));
             ItemStack invis = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.SPECTRAL_EYE));
-            ItemStack grabHook = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.GRAB_HOOK));
+            ItemStack harness = RoleplayerItemHelper.makeRoleplayerLocked(new ItemStack(AdminGrimbralMod.CARRY_HARNESS));
 
             player.getInventory().add(compass);
             player.getInventory().add(wand);
             player.getInventory().add(invis);
-            player.getInventory().add(grabHook);
+            player.getInventory().add(harness);
             player.sendSystemMessage(Component.literal("[Roleplayer] Has recibido tu kit de rol (no dropeable).").withStyle(ChatFormatting.DARK_PURPLE));
         }
         source.sendSuccess(() -> Component.literal("Kit de Roleplayer entregado a " + targets.size() + " jugador(es).").withStyle(ChatFormatting.GREEN), true);
