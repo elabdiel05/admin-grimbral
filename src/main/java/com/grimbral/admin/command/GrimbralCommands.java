@@ -103,6 +103,14 @@ public class GrimbralCommands {
                         .then(Commands.argument("target", EntityArgument.players())
                                 .executes(ctx -> giveRoleplayerKit(ctx.getSource(), EntityArgument.getPlayers(ctx, "target"))))));
 
+        dispatcher.register(Commands.literal("mision")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .executes(ctx -> {
+                    ServerPlayer admin = ctx.getSource().getPlayerOrException();
+                    com.grimbral.admin.mission.MissionMenuProvider.openCreator(admin, "crear", 10, 12, "zombie");
+                    return 1;
+                }));
+
         dispatcher.register(Commands.literal("evento")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("estado")
