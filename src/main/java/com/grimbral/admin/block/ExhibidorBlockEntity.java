@@ -55,7 +55,7 @@ public class ExhibidorBlockEntity extends BlockEntity {
         }
         AABB box = new AABB(worldPosition).inflate(1.5, 2.5, 1.5);
         for (Display.ItemDisplay d : level.getEntitiesOfClass(Display.ItemDisplay.class, box)) {
-            if (d.getTags().contains("grimbral_exhibidor")) {
+            if (d.isNoGravity()) {
                 d.discard();
             }
         }
@@ -76,7 +76,7 @@ public class ExhibidorBlockEntity extends BlockEntity {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("item_display"));
             if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Display.ItemDisplay created) {
                 created.setPos(worldPosition.getX() + 0.5, worldPosition.getY() + 1.55, worldPosition.getZ() + 0.5);
-                created.addTag("grimbral_exhibidor");
+                created.setNoGravity(true);
                 created.setItemTransform(ItemDisplayContext.GROUND);
                 created.setBillboardConstraints(Display.BillboardConstraints.FIXED);
                 created.setTransformationInterpolationDuration(2);
