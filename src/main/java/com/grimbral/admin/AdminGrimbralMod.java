@@ -74,6 +74,9 @@ public class AdminGrimbralMod implements ModInitializer {
     public static Item LOCK_PADLOCK;
     public static Item CARRY_HARNESS;
     public static Item STORM_SCEPTER;
+    public static Item KI_GOLD;
+    public static Item KI_PURPLE;
+    public static Item KI_BLACK;
 
     public static Block DROP_COMMON_BLOCK;
     public static Block DROP_EPIC_BLOCK;
@@ -112,6 +115,9 @@ public class AdminGrimbralMod implements ModInitializer {
         LOCK_PADLOCK = registerItem("lock_padlock", p -> new LockPadlockItem(p.stacksTo(16).rarity(Rarity.UNCOMMON)));
         CARRY_HARNESS = registerItem("carry_harness", p -> new CarryHarnessItem(p.stacksTo(1).rarity(Rarity.RARE)));
         STORM_SCEPTER = registerItem("storm_scepter", p -> new StormScepterItem(p.stacksTo(1).rarity(Rarity.EPIC)));
+        KI_GOLD = registerItem("ki_gold", p -> new KiCoinItem(p.stacksTo(99).rarity(Rarity.UNCOMMON), 1, ChatFormatting.GOLD));
+        KI_PURPLE = registerItem("ki_purple", p -> new KiCoinItem(p.stacksTo(99).rarity(Rarity.RARE), 100, ChatFormatting.DARK_PURPLE));
+        KI_BLACK = registerItem("ki_black", p -> new KiCoinItem(p.stacksTo(99).rarity(Rarity.EPIC), 1000, ChatFormatting.DARK_RED));
 
         DROP_COMMON_BLOCK = registerDropBlock("drop_common", DropLootConfig.Tier.COMMON);
         DROP_EPIC_BLOCK = registerDropBlock("drop_epic", DropLootConfig.Tier.EPIC);
@@ -135,6 +141,9 @@ public class AdminGrimbralMod implements ModInitializer {
                     output.accept(LOCK_PADLOCK);
                     output.accept(CARRY_HARNESS);
                     output.accept(STORM_SCEPTER);
+                    output.accept(KI_GOLD);
+                    output.accept(KI_PURPLE);
+                    output.accept(KI_BLACK);
                     output.accept(DROP_COMMON_BLOCK);
                     output.accept(DROP_EPIC_BLOCK);
                     output.accept(DROP_CURSED_BLOCK);
