@@ -15,5 +15,9 @@
     "item.admin_grimbral.drop_cursed":  "Suministro Grimbral [Maldito]",
     "item.admin_grimbral.ki_gold":  "Moneda KI (Dorada)",
     "item.admin_grimbral.ki_purple":  "Moneda KI (Morada)",
-    "item.admin_grimbral.ki_black":  "Moneda KI (Negra)"
+    "item.admin_grimbral.ki_black":  "Moneda KI (Negra)",
+    "item.admin_grimbral.area_wand":  "Varita de Área",
+    "item.admin_grimbral.judge_hammer":  "Martillo de Juez",
+    "block.admin_grimbral.exhibidor":  "Exhibidor",
+    "item.admin_grimbral.exhibidor":  "Exhibidor"
 }

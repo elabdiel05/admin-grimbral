@@ -15,5 +15,9 @@
     "item.admin_grimbral.drop_cursed":  "Suministro Grimbral [Maldito]",
     "item.admin_grimbral.ki_gold":  "KI Coin (1)",
     "item.admin_grimbral.ki_purple":  "KI Coin (100)",
-    "item.admin_grimbral.ki_black":  "KI Coin (1,000)"
+    "item.admin_grimbral.ki_black":  "KI Coin (1,000)",
+    "item.admin_grimbral.area_wand":  "Area Selection Wand",
+    "item.admin_grimbral.judge_hammer":  "Judge\u0027s Hammer",
+    "block.admin_grimbral.exhibidor":  "Auction Exhibitor",
+    "item.admin_grimbral.exhibidor":  "Auction Exhibitor"
 }

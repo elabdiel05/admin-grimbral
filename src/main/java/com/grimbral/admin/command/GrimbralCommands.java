@@ -1,6 +1,8 @@
 package com.grimbral.admin.command;
 
 import com.grimbral.admin.AdminGrimbralMod;
+import com.grimbral.admin.area.AreaManager;
+import com.grimbral.admin.auction.AuctionManager;
 import com.grimbral.admin.block.GrimbralDropBlockEntity;
 import com.grimbral.admin.config.DropLootConfig;
 import com.grimbral.admin.config.EventKitConfig;
@@ -131,31 +133,32 @@ public class GrimbralCommands {
                                         .executes(ctx -> runLluvia(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "cantidad"), StringArgumentType.getString(ctx, "tier"), 90))
                                         .then(Commands.argument("radio", IntegerArgumentType.integer(30, 400))
                                                 .executes(ctx -> runLluvia(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "cantidad"), StringArgumentType.getString(ctx, "tier"), IntegerArgumentType.getInteger(ctx, "radio")))))))
-                .then(Commands.literal("purga")
-                        .executes(ctx -> {
-                            GrimbralEventManager.startPurga(ctx.getSource().getLevel(), 5);
-                            return 1;
-                        })
-                        .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 60))
+                .then(Commands.literal("area")
+                        .then(Commands.literal("iniciar")
                                 .executes(ctx -> {
-                                    GrimbralEventManager.startPurga(ctx.getSource().getLevel(), IntegerArgumentType.getInteger(ctx, "minutos"));
+                                    ServerPlayer admin = ctx.getSource().getPlayerOrException();
+                                    return AreaManager.startArea(admin) ? 1 : 0;
+                                }))
+                        .then(Commands.literal("detener")
+                                .executes(ctx -> {
+                                    AreaManager.stopArea(ctx.getSource().getServer());
                                     return 1;
                                 })))
-                .then(Commands.literal("zona")
-                        .executes(ctx -> {
-                            GrimbralEventManager.startZona(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), 10, 4);
-                            return 1;
-                        })
-                        .then(Commands.argument("radio", IntegerArgumentType.integer(5, 40))
-                                .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 30))
+                .then(Commands.literal("subasta")
+                        .then(Commands.literal("minimo")
+                                .then(Commands.argument("cantidad", IntegerArgumentType.integer(1, 1000000))
                                         .executes(ctx -> {
-                                            GrimbralEventManager.startZona(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), IntegerArgumentType.getInteger(ctx, "radio"), IntegerArgumentType.getInteger(ctx, "minutos"));
+                                            int min = IntegerArgumentType.getInteger(ctx, "cantidad");
+                                            AuctionManager.setMinimumBid(min);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("Precio mínimo de subasta fijado en " + min + " KI.").withStyle(ChatFormatting.GOLD), true);
                                             return 1;
-                                        }))))
-                .then(Commands.literal("nucleo")
-                        .executes(ctx -> runNucleo(ctx.getSource(), 5))
-                        .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 30))
-                                .executes(ctx -> runNucleo(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "minutos")))))
+                                        })))
+                        .then(Commands.literal("detener")
+                                .executes(ctx -> {
+                                    AuctionManager.forceStop(ctx.getSource().getServer());
+                                    ctx.getSource().sendSuccess(() -> Component.literal("Subasta cancelada.").withStyle(ChatFormatting.YELLOW), true);
+                                    return 1;
+                                })))
                 .then(Commands.literal("kit")
                         .then(Commands.literal("listar")
                                 .executes(ctx -> {
@@ -202,14 +205,6 @@ public class GrimbralCommands {
         DropLootConfig.Tier tier;
         try { tier = DropLootConfig.Tier.valueOf(tierStr.toUpperCase()); } catch (Exception e) { tier = DropLootConfig.Tier.COMMON; }
         GrimbralEventManager.startLluviaDrops(source.getLevel(), BlockPos.containing(source.getPosition()), count, tier, radius);
-        return 1;
-    }
-
-    private static int runNucleo(CommandSourceStack source, int minutes) {
-        if (!GrimbralEventManager.startNucleo(source.getLevel(), minutes)) {
-            source.sendFailure(Component.literal("Necesitas al menos 1 jugador en modo Supervivencia para iniciar el Núcleo."));
-            return 0;
-        }
         return 1;
     }
 
