@@ -19,5 +19,11 @@
     "item.admin_grimbral.area_wand":  "Varita de Área",
     "item.admin_grimbral.judge_hammer":  "Martillo de Juez",
     "block.admin_grimbral.exhibidor":  "Exhibidor",
-    "item.admin_grimbral.exhibidor":  "Exhibidor"
+    "item.admin_grimbral.exhibidor":  "Exhibidor",
+    "item.admin_grimbral.ki_casino":  "Ficha de Casino",
+    "item.admin_grimbral.ki_mission":  "Moneda KI Misión (Celeste)",
+    "block.admin_grimbral.atm":  "Cajero Automático ATM",
+    "item.admin_grimbral.atm":  "Cajero Automático ATM",
+    "block.admin_grimbral.reclamador":  "Reclamador de Misiones",
+    "item.admin_grimbral.reclamador":  "Reclamador de Misiones"
 }

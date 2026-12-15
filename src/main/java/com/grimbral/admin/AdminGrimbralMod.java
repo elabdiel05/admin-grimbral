@@ -2,10 +2,8 @@ package com.grimbral.admin;
 
 import com.grimbral.admin.area.AreaManager;
 import com.grimbral.admin.auction.AuctionManager;
-import com.grimbral.admin.block.ExhibidorBlock;
-import com.grimbral.admin.block.ExhibidorBlockEntity;
-import com.grimbral.admin.block.GrimbralDropBlock;
-import com.grimbral.admin.block.GrimbralDropBlockEntity;
+import com.grimbral.admin.bank.BankState;
+import com.grimbral.admin.block.*;
 import com.grimbral.admin.command.GrimbralCommands;
 import com.grimbral.admin.config.DropLootConfig;
 import com.grimbral.admin.event.GrimbralEventManager;
@@ -83,11 +81,15 @@ public class AdminGrimbralMod implements ModInitializer {
     public static Item KI_GOLD;
     public static Item KI_PURPLE;
     public static Item KI_BLACK;
+    public static Item KI_CASINO;
+    public static Item KI_MISSION;
 
     public static Block DROP_COMMON_BLOCK;
     public static Block DROP_EPIC_BLOCK;
     public static Block DROP_CURSED_BLOCK;
     public static Block EXHIBIDOR_BLOCK;
+    public static Block ATM_BLOCK;
+    public static Block RECLAMADOR_BLOCK;
     public static BlockEntityType<GrimbralDropBlockEntity> DROP_BLOCK_ENTITY;
     public static BlockEntityType<ExhibidorBlockEntity> EXHIBIDOR_BLOCK_ENTITY;
 
@@ -125,14 +127,18 @@ public class AdminGrimbralMod implements ModInitializer {
         STORM_SCEPTER = registerItem("storm_scepter", p -> new StormScepterItem(p.stacksTo(1).rarity(Rarity.EPIC)));
         AREA_WAND = registerItem("area_wand", p -> new AreaWandItem(p.stacksTo(1).rarity(Rarity.EPIC)));
         JUDGE_HAMMER = registerItem("judge_hammer", p -> new JudgeHammerItem(p.stacksTo(1).rarity(Rarity.EPIC)));
-        KI_GOLD = registerItem("ki_gold", p -> new KiCoinItem(p.stacksTo(99).rarity(Rarity.UNCOMMON), 1, ChatFormatting.GOLD));
-        KI_PURPLE = registerItem("ki_purple", p -> new KiCoinItem(p.stacksTo(99).rarity(Rarity.RARE), 100, ChatFormatting.DARK_PURPLE));
-        KI_BLACK = registerItem("ki_black", p -> new KiCoinItem(p.stacksTo(99).rarity(Rarity.EPIC), 1000, ChatFormatting.DARK_RED));
+        KI_GOLD = registerItem("ki_gold", p -> new KiCoinItem(p.stacksTo(100).rarity(Rarity.UNCOMMON), 1, ChatFormatting.GOLD));
+        KI_PURPLE = registerItem("ki_purple", p -> new KiCoinItem(p.stacksTo(100).rarity(Rarity.RARE), 100, ChatFormatting.DARK_PURPLE));
+        KI_BLACK = registerItem("ki_black", p -> new KiCoinItem(p.stacksTo(100).rarity(Rarity.EPIC), 1000, ChatFormatting.DARK_RED));
+        KI_CASINO = registerItem("ki_casino", p -> new KiCoinItem(p.stacksTo(100).rarity(Rarity.RARE), 1, ChatFormatting.GOLD));
+        KI_MISSION = registerItem("ki_mission", p -> new KiCoinItem(p.stacksTo(100).rarity(Rarity.EPIC), 1, ChatFormatting.AQUA));
 
         DROP_COMMON_BLOCK = registerDropBlock("drop_common", DropLootConfig.Tier.COMMON);
         DROP_EPIC_BLOCK = registerDropBlock("drop_epic", DropLootConfig.Tier.EPIC);
         DROP_CURSED_BLOCK = registerDropBlock("drop_cursed", DropLootConfig.Tier.CURSED);
         EXHIBIDOR_BLOCK = registerExhibidorBlock("exhibidor");
+        ATM_BLOCK = registerATMBlock("atm");
+        RECLAMADOR_BLOCK = registerReclamadorBlock("reclamador");
 
         DROP_BLOCK_ENTITY = Registry.register(
                 BuiltInRegistries.BLOCK_ENTITY_TYPE,
@@ -161,9 +167,13 @@ public class AdminGrimbralMod implements ModInitializer {
                     output.accept(AREA_WAND);
                     output.accept(JUDGE_HAMMER);
                     output.accept(EXHIBIDOR_BLOCK);
+                    output.accept(ATM_BLOCK);
+                    output.accept(RECLAMADOR_BLOCK);
                     output.accept(KI_GOLD);
                     output.accept(KI_PURPLE);
                     output.accept(KI_BLACK);
+                    output.accept(KI_CASINO);
+                    output.accept(KI_MISSION);
                     output.accept(DROP_COMMON_BLOCK);
                     output.accept(DROP_EPIC_BLOCK);
                     output.accept(DROP_CURSED_BLOCK);
@@ -268,6 +278,17 @@ public class AdminGrimbralMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             GrimbralEventManager.tick(server);
             AreaManager.tick(server);
+
+            // HUD de saldo en ActionBar permanente
+            for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                BankState bs = BankState.get(server);
+                long g = bs.getBalance(sp.getUUID(), "gold");
+                long p = bs.getBalance(sp.getUUID(), "purple");
+                long b = bs.getBalance(sp.getUUID(), "black");
+                long c = bs.getBalance(sp.getUUID(), "casino");
+                sp.sendOverlayMessage(Component.literal("Saldo Bancario ➔ " + b + "⬛ " + p + "🟪 " + g + "🟨 " + c + "🟧")
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            }
         });
 
         GrimbralNetworking.registerPayloads();
@@ -311,6 +332,38 @@ public class AdminGrimbralMod implements ModInitializer {
                         .strength(3.0F, 3600000.0F)
                         .sound(SoundType.NETHERITE_BLOCK)
                         .lightLevel(state -> 10)
+        );
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id(name));
+        BlockItem blockItem = new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
+        Registry.register(BuiltInRegistries.ITEM, itemKey, blockItem);
+        return block;
+    }
+
+    private static Block registerATMBlock(String name) {
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id(name));
+        Block block = new ATMBlock(
+                BlockBehaviour.Properties.of()
+                        .setId(blockKey)
+                        .strength(4.0F, 3600000.0F)
+                        .sound(SoundType.NETHERITE_BLOCK)
+        );
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id(name));
+        BlockItem blockItem = new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
+        Registry.register(BuiltInRegistries.ITEM, itemKey, blockItem);
+        return block;
+    }
+
+    private static Block registerReclamadorBlock(String name) {
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id(name));
+        Block block = new ReclamadorBlock(
+                BlockBehaviour.Properties.of()
+                        .setId(blockKey)
+                        .strength(4.0F, 3600000.0F)
+                        .sound(SoundType.NETHERITE_BLOCK)
         );
         Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
 

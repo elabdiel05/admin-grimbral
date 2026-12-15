@@ -19,5 +19,11 @@
     "item.admin_grimbral.area_wand":  "Area Selection Wand",
     "item.admin_grimbral.judge_hammer":  "Judge\u0027s Hammer",
     "block.admin_grimbral.exhibidor":  "Auction Exhibitor",
-    "item.admin_grimbral.exhibidor":  "Auction Exhibitor"
+    "item.admin_grimbral.exhibidor":  "Auction Exhibitor",
+    "item.admin_grimbral.ki_casino":  "Casino Token",
+    "item.admin_grimbral.ki_mission":  "KI Mission Token",
+    "block.admin_grimbral.atm":  "ATM Bank",
+    "item.admin_grimbral.atm":  "ATM Bank",
+    "block.admin_grimbral.reclamador":  "Mission Rewards Station",
+    "item.admin_grimbral.reclamador":  "Mission Rewards Station"
 }
