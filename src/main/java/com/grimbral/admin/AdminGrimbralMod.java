@@ -279,15 +279,10 @@ public class AdminGrimbralMod implements ModInitializer {
             GrimbralEventManager.tick(server);
             AreaManager.tick(server);
 
-            // HUD de saldo en ActionBar permanente
-            for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-                BankState bs = BankState.get(server);
-                long g = bs.getBalance(sp.getUUID(), "gold");
-                long p = bs.getBalance(sp.getUUID(), "purple");
-                long b = bs.getBalance(sp.getUUID(), "black");
-                long c = bs.getBalance(sp.getUUID(), "casino");
-                sp.sendOverlayMessage(Component.literal("Saldo Bancario ➔ " + b + "⬛ " + p + "🟪 " + g + "🟨 " + c + "🟧")
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            if (server.getTickCount() % 20 == 0) {
+                for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                    GrimbralNetworking.syncBank(sp);
+                }
             }
         });
 

@@ -107,7 +107,7 @@ public class GrimbralCommands {
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .executes(ctx -> {
                     ServerPlayer admin = ctx.getSource().getPlayerOrException();
-                    com.grimbral.admin.mission.MissionMenuProvider.openCreator(admin, "crear", 10, 12, "zombie");
+                    com.grimbral.admin.network.GrimbralNetworking.openClientScreen(admin, "mission");
                     return 1;
                 }));
 
