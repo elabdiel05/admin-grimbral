@@ -4,7 +4,7 @@ import com.grimbral.admin.AdminGrimbralMod;
 import com.grimbral.admin.client.AdminGrimbralClient;
 import com.grimbral.admin.network.GrimbralNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 public class ATMScreen extends Screen {
-    private int tab = 0; // 0=Ingresar, 1=Retirar, 2=Convertir, 3=Transferir
+    private int tab = 0;
     private String selectedCurrency = "gold";
     private EditBox amountBox;
     private EditBox playerBox;
@@ -29,7 +29,6 @@ public class ATMScreen extends Screen {
         int left = cx - 150;
         int top = cy - 95;
 
-        // Pestañas superiores
         addRenderableWidget(Button.builder(Component.literal("INGRESAR"), b -> { tab = 0; rebuildWidgets(); }).bounds(left + 8, top + 34, 68, 18).build());
         addRenderableWidget(Button.builder(Component.literal("RETIRAR"), b -> { tab = 1; rebuildWidgets(); }).bounds(left + 80, top + 34, 68, 18).build());
         addRenderableWidget(Button.builder(Component.literal("CONVERTIR"), b -> { tab = 2; rebuildWidgets(); }).bounds(left + 152, top + 34, 68, 18).build());
@@ -96,7 +95,7 @@ public class ATMScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int cx = this.width / 2;
         int cy = this.height / 2;
         int left = cx - 150;
@@ -104,24 +103,22 @@ public class ATMScreen extends Screen {
         int right = cx + 150;
         int bottom = cy + 95;
 
-        // Fondo panel tecnológico oscuro con borde neón cian
         g.fill(left, top, right, bottom, 0xEE0B101B);
         g.fill(left, top, right, top + 26, 0xFF102438);
-        g.renderOutline(left, top, 300, 190, 0xFF00E5FF);
+        g.outline(left, top, 300, 190, 0xFF00E5FF);
 
-        // Título y saldo con iconos reales de monedas
-        g.drawString(this.font, "BANCO GRIMBRAL // ATM", left + 10, top + 9, 0xFF00E5FF, false);
+        g.text(this.font, "BANCO GRIMBRAL // ATM", left + 10, top + 9, 0xFF00E5FF, false);
 
-        g.renderItem(new ItemStack(AdminGrimbralMod.KI_BLACK), right - 145, top + 5);
-        g.drawString(this.font, String.valueOf(AdminGrimbralClient.bankBlack), right - 127, top + 9, 0xFFFFFFFF, false);
+        g.item(new ItemStack(AdminGrimbralMod.KI_BLACK), right - 145, top + 5);
+        g.text(this.font, String.valueOf(AdminGrimbralClient.bankBlack), right - 127, top + 9, 0xFFFFFFFF, false);
 
-        g.renderItem(new ItemStack(AdminGrimbralMod.KI_PURPLE), right - 98, top + 5);
-        g.drawString(this.font, String.valueOf(AdminGrimbralClient.bankPurple), right - 80, top + 9, 0xFFE066FF, false);
+        g.item(new ItemStack(AdminGrimbralMod.KI_PURPLE), right - 98, top + 5);
+        g.text(this.font, String.valueOf(AdminGrimbralClient.bankPurple), right - 80, top + 9, 0xFFE066FF, false);
 
-        g.renderItem(new ItemStack(AdminGrimbralMod.KI_GOLD), right - 52, top + 5);
-        g.drawString(this.font, String.valueOf(AdminGrimbralClient.bankGold), right - 34, top + 9, 0xFFFFD700, false);
+        g.item(new ItemStack(AdminGrimbralMod.KI_GOLD), right - 52, top + 5);
+        g.text(this.font, String.valueOf(AdminGrimbralClient.bankGold), right - 34, top + 9, 0xFFFFD700, false);
 
-        super.render(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     @Override

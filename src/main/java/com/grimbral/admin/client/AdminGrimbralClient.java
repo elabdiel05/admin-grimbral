@@ -7,7 +7,7 @@ import com.grimbral.admin.network.GrimbralNetworking;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
@@ -59,8 +59,7 @@ public class AdminGrimbralClient implements ClientModInitializer {
             });
         });
 
-        // HUD compacto arriba a la derecha con las imágenes reales de las monedas KI
-        HudRenderCallback.EVENT.register((guiGraphics, tickCounter) -> {
+        HudElementRegistry.addLast(AdminGrimbralMod.id("bank_hud"), (g, tickCounter) -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
 
@@ -70,20 +69,17 @@ public class AdminGrimbralClient implements ClientModInitializer {
             int x = screenW - boxW - 6;
             int y = 6;
 
-            guiGraphics.fill(x, y, x + boxW, y + boxH, 0xAA0B101B);
-            guiGraphics.renderOutline(x, y, boxW, boxH, 0xAA00E5FF);
+            g.fill(x, y, x + boxW, y + boxH, 0xAA0B101B);
+            g.outline(x, y, boxW, boxH, 0xAA00E5FF);
 
-            // Moneda Negra
-            guiGraphics.renderItem(new ItemStack(AdminGrimbralMod.KI_BLACK), x + 4, y + 3);
-            guiGraphics.drawString(mc.font, String.valueOf(bankBlack), x + 22, y + 7, 0xFFFFFFFF, true);
+            g.item(new ItemStack(AdminGrimbralMod.KI_BLACK), x + 4, y + 3);
+            g.text(mc.font, String.valueOf(bankBlack), x + 22, y + 7, 0xFFFFFFFF, true);
 
-            // Moneda Morada
-            guiGraphics.renderItem(new ItemStack(AdminGrimbralMod.KI_PURPLE), x + 42, y + 3);
-            guiGraphics.drawString(mc.font, String.valueOf(bankPurple), x + 60, y + 7, 0xFFE066FF, true);
+            g.item(new ItemStack(AdminGrimbralMod.KI_PURPLE), x + 42, y + 3);
+            g.text(mc.font, String.valueOf(bankPurple), x + 60, y + 7, 0xFFE066FF, true);
 
-            // Moneda Dorada
-            guiGraphics.renderItem(new ItemStack(AdminGrimbralMod.KI_GOLD), x + 80, y + 3);
-            guiGraphics.drawString(mc.font, String.valueOf(bankGold), x + 98, y + 7, 0xFFFFD700, true);
+            g.item(new ItemStack(AdminGrimbralMod.KI_GOLD), x + 80, y + 3);
+            g.text(mc.font, String.valueOf(bankGold), x + 98, y + 7, 0xFFFFD700, true);
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

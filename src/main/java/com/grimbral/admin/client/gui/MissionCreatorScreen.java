@@ -2,7 +2,7 @@ package com.grimbral.admin.client.gui;
 
 import com.grimbral.admin.network.GrimbralNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -54,7 +54,7 @@ public class MissionCreatorScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int cx = this.width / 2;
         int cy = this.height / 2;
         int left = cx - 150;
@@ -62,14 +62,14 @@ public class MissionCreatorScreen extends Screen {
 
         g.fill(left, top, cx + 150, cy + 95, 0xEE0B101B);
         g.fill(left, top, cx + 150, top + 24, 0xFF1A1038);
-        g.renderOutline(left, top, 300, 190, 0xFF9D4EDD);
+        g.outline(left, top, 300, 190, 0xFF9D4EDD);
 
-        g.drawString(this.font, "TERMINAL DE MISIONES // EVENTO", left + 10, top + 8, 0xFFE0AAFF, false);
-        g.drawString(this.font, "ID del bloque, ítem o entidad:", left + 14, top + 56, 0xFFB0C4DE, false);
-        g.drawCenteredString(this.font, "Cant: " + amount, left + 81, top + 109, 0xFFFFD700);
-        g.drawCenteredString(this.font, hours + "h", left + 224, top + 109, 0xFF00E5FF);
+        g.text(this.font, "TERMINAL DE MISIONES // EVENTO", left + 10, top + 8, 0xFFE0AAFF, false);
+        g.text(this.font, "ID del bloque, ítem o entidad:", left + 14, top + 56, 0xFFB0C4DE, false);
+        g.centeredText(this.font, "Cant: " + amount, left + 81, top + 109, 0xFFFFD700);
+        g.centeredText(this.font, hours + "h", left + 224, top + 109, 0xFF00E5FF);
 
-        super.render(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     @Override
