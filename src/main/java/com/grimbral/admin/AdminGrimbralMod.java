@@ -8,27 +8,28 @@ import com.grimbral.admin.event.GrimbralEventManager;
 import com.grimbral.admin.item.*;
 import com.grimbral.admin.network.GrimbralNetworking;
 import com.grimbral.admin.util.RoleplayerItemHelper;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.item.ItemEntity;
 import com.grimbral.admin.world.VolcanoProtectionManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.commands.Commands;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -141,7 +142,7 @@ public class AdminGrimbralMod implements ModInitializer {
                 .build();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("main"), tab);
 
-        // Protección: Nadie sin OP puede romper bloques dentro del volcán del Drop
+        // Proteccion: Nadie sin OP puede romper bloques dentro del volcan del Drop
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayer sp && !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(sp.createCommandSourceStack()) && VolcanoProtectionManager.isProtected(world, pos)) {
                 player.sendOverlayMessage(Component.literal("¡No puedes romper los bloques del Volcán Grimbral!").withStyle(ChatFormatting.DARK_RED));
@@ -150,17 +151,28 @@ public class AdminGrimbralMod implements ModInitializer {
             return true;
         });
 
-        // Bloquear tirado de ítems entregados por /roleplayer items sin usar Mixins
+        // Bloquear tirado de items bloqueados (/roleplayer, nucleo o kit del cazado)
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity instanceof ItemEntity itemEntity) {
                 ItemStack stack = itemEntity.getItem();
-                if (RoleplayerItemHelper.isRoleplayerLocked(stack) || GrimbralEventManager.isNucleoItem(stack)) {
-                    if (itemEntity.getOwner() instanceof ServerPlayer owner) {
-                        owner.getInventory().add(stack.copy());
-                        owner.sendOverlayMessage(Component.literal("No puedes tirar este objeto de evento.").withStyle(ChatFormatting.RED));
+                if (RoleplayerItemHelper.isRoleplayerLocked(stack)
+                        || GrimbralEventManager.isNucleoItem(stack)
+                        || GrimbralEventManager.isCaceriaKitItem(stack)) {
+                    if (itemEntity.getOwner() instanceof ServerPlayer owner && owner.isAlive()) {
+                        if (!GrimbralEventManager.isCaceriaKitItem(stack) || GrimbralEventManager.isPrey(owner)) {
+                            owner.getInventory().add(stack.copy());
+                            owner.sendOverlayMessage(Component.literal("No puedes tirar este objeto de evento.").withStyle(ChatFormatting.RED));
+                        }
                     }
                     itemEntity.discard();
                 }
+            }
+        });
+
+        // Detectar muerte de la presa en Caceria para limpiar kit y dar premio directo al asesino
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer deadPlayer) {
+                GrimbralEventManager.onPlayerDeath(deadPlayer, damageSource);
             }
         });
 
@@ -174,7 +186,7 @@ public class AdminGrimbralMod implements ModInitializer {
         });
 
         GrimbralNetworking.registerPayloads();
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> GrimbralCommands.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> GrimbralCommands.register(dispatcher, registryAccess));
     }
 
     private static SoundEvent registerSound(String name) {

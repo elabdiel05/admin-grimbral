@@ -10,14 +10,19 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -25,7 +30,29 @@ import java.util.Collection;
 import java.util.List;
 
 public class GrimbralCommands {
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registryAccess) {
+        // Comando /encantar <encantamiento> <nivel> sin limite vanilla (1 a 255)
+        dispatcher.register(Commands.literal("encantar")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("encantamiento", ResourceArgument.resource(registryAccess, Registries.ENCHANTMENT))
+                        .then(Commands.argument("nivel", IntegerArgumentType.integer(1, 255))
+                                .executes(ctx -> {
+                                    ServerPlayer admin = ctx.getSource().getPlayerOrException();
+                                    ItemStack held = admin.getMainHandItem();
+                                    if (held.isEmpty()) {
+                                        ctx.getSource().sendFailure(Component.literal("Debes tener un objeto en la mano principal."));
+                                        return 0;
+                                    }
+                                    Holder.Reference<Enchantment> ench = ResourceArgument.getEnchantment(ctx, "encantamiento");
+                                    int lvl = IntegerArgumentType.getInteger(ctx, "nivel");
+                                    held.enchant(ench, lvl);
+                                    ctx.getSource().sendSuccess(() -> Component.literal("Objeto encantado con ")
+                                            .withStyle(ChatFormatting.GREEN)
+                                            .append(ench.value().description().copy().withStyle(ChatFormatting.AQUA))
+                                            .append(Component.literal(" nivel " + lvl).withStyle(ChatFormatting.GOLD)), true);
+                                    return 1;
+                                }))));
+
         dispatcher.register(Commands.literal("grimbraldrop")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("spawn")
@@ -88,15 +115,10 @@ public class GrimbralCommands {
                             return 1;
                         }))
                 .then(Commands.literal("caceria")
-                        .then(Commands.argument("presa", EntityArgument.player())
-                                .then(Commands.argument("kit", StringArgumentType.word())
-                                        .suggests((ctx, builder) -> {
-                                            for (String k : EventKitConfig.getKitNames()) builder.suggest(k);
-                                            return builder.buildFuture();
-                                        })
-                                        .executes(ctx -> runCaceria(ctx.getSource(), EntityArgument.getPlayer(ctx, "presa"), StringArgumentType.getString(ctx, "kit"), 5))
-                                        .then(Commands.argument("minutos", IntegerArgumentType.integer(1, 60))
-                                                .executes(ctx -> runCaceria(ctx.getSource(), EntityArgument.getPlayer(ctx, "presa"), StringArgumentType.getString(ctx, "kit"), IntegerArgumentType.getInteger(ctx, "minutos")))))))
+                        .then(Commands.argument("jugador", EntityArgument.player())
+                                .executes(ctx -> openCaceriaChest(ctx.getSource(), EntityArgument.getPlayer(ctx, "jugador"), 5))
+                                .then(Commands.argument("tiempo", IntegerArgumentType.integer(1, 60))
+                                        .executes(ctx -> openCaceriaChest(ctx.getSource(), EntityArgument.getPlayer(ctx, "jugador"), IntegerArgumentType.getInteger(ctx, "tiempo"))))))
                 .then(Commands.literal("lluvia_drops")
                         .then(Commands.argument("cantidad", IntegerArgumentType.integer(2, 12))
                                 .then(Commands.argument("tier", StringArgumentType.word())
@@ -170,11 +192,9 @@ public class GrimbralCommands {
                                                 }))))));
     }
 
-    private static int runCaceria(CommandSourceStack source, ServerPlayer prey, String kit, int minutes) {
-        if (!GrimbralEventManager.startCaceria(source.getLevel(), prey, kit, minutes)) {
-            source.sendFailure(Component.literal("Kit no encontrado. Usa /evento kit listar o /evento kit guardar <nombre>"));
-            return 0;
-        }
+    private static int openCaceriaChest(CommandSourceStack source, ServerPlayer prey, int minutes) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer admin = source.getPlayerOrException();
+        GrimbralEventManager.openCaceriaRewardSetup(admin, source.getLevel(), prey, minutes);
         return 1;
     }
 
