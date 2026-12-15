@@ -30,11 +30,13 @@ public class SpectralEyeItem extends Item {
             GrimbralServerState state = GrimbralServerState.get(sl.getServer());
             boolean active = state.toggleSpectral(sp.getUUID(), sl.getServer());
             if (active) {
+                sp.setInvisible(true);
                 sp.setSilent(true);
                 sp.sendOverlayMessage(Component.literal("Ojo Espectral ACTIVADO: Invisibilidad absoluta.").withStyle(ChatFormatting.DARK_AQUA));
                 level.playSound(null, sp.blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 0.6F);
             } else {
                 sp.removeEffect(MobEffects.INVISIBILITY);
+                sp.setInvisible(false);
                 sp.setSilent(false);
                 sp.sendOverlayMessage(Component.literal("Ojo Espectral DESACTIVADO.").withStyle(ChatFormatting.GRAY));
                 level.playSound(null, sp.blockPosition(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 0.8F, 1.2F);
