@@ -1,5 +1,7 @@
 package com.grimbral.admin.auction;
 
+import com.grimbral.admin.AdminGrimbralMod;
+import com.grimbral.admin.bank.BankState;
 import com.grimbral.admin.block.ExhibidorBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -43,7 +45,6 @@ public class AuctionManager {
             return false;
         }
 
-        // Si ya hay subasta activa sobre este exhibidor -> CERRAR Y VENDER
         if (active) {
             if (exhibidorPos != null && !exhibidorPos.equals(pos)) {
                 admin.sendSystemMessage(Component.literal("Ya hay una subasta activa en otro Exhibidor. Ciérrala primero.")
@@ -54,7 +55,6 @@ public class AuctionManager {
             return true;
         }
 
-        // Iniciar nueva subasta
         ItemStack displayStack = be.getDisplayedItem();
         if (displayStack.isEmpty()) {
             admin.sendSystemMessage(Component.literal("Coloca primero un objeto en el Exhibidor antes de usar el Martillo.")
@@ -125,15 +125,24 @@ public class AuctionManager {
         highestBidderName = null;
     }
 
-    /**
-     * Intercepta mensajes de chat durante una subasta activa.
-     * Devuelve true si el mensaje era un numero entero puro (para ocultarlo y procesarlo como puja).
-     */
+    public static long getPlayerTotalKi(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        long bankTotal = (server != null) ? BankState.get(server).getTotalKiValue(player.getUUID()) : 0L;
+        long invTotal = 0L;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack st = player.getInventory().getItem(i);
+            if (st.is(AdminGrimbralMod.KI_GOLD)) invTotal += st.getCount();
+            else if (st.is(AdminGrimbralMod.KI_PURPLE)) invTotal += st.getCount() * 100L;
+            else if (st.is(AdminGrimbralMod.KI_BLACK)) invTotal += st.getCount() * 1000L;
+        }
+        return bankTotal + invTotal;
+    }
+
     public static synchronized boolean tryProcessChatBid(ServerPlayer bidder, String rawMessage) {
         if (!active) return false;
         String trimmed = rawMessage.trim();
         if (!trimmed.matches("\\d+")) {
-            return false; // Mensaje normal de chat: dejar pasar sin tocar
+            return false;
         }
 
         int bid;
@@ -146,6 +155,13 @@ public class AuctionManager {
         int required = (highestBidderUuid == null) ? minimumBid : (currentBid + 1);
         if (bid < required) {
             bidder.sendSystemMessage(Component.literal("Tu puja debe ser de al menos " + required + " KI.")
+                    .withStyle(ChatFormatting.RED));
+            return true;
+        }
+
+        long available = getPlayerTotalKi(bidder);
+        if (!bidder.isCreative() && available < bid) {
+            bidder.sendSystemMessage(Component.literal("Fondos insuficientes: solo tienes " + available + " KI entre inventario y banco.")
                     .withStyle(ChatFormatting.RED));
             return true;
         }

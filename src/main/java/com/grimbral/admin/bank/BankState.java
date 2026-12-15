@@ -1,48 +1,77 @@
 package com.grimbral.admin.bank;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public class BankState extends SavedData {
-    private final Map<UUID, Long> goldBalance = new HashMap<>();
-    private final Map<UUID, Long> purpleBalance = new HashMap<>();
-    private final Map<UUID, Long> blackBalance = new HashMap<>();
-    private final Map<UUID, Long> casinoBalance = new HashMap<>();
+public class BankState {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("admin_grimbral_bank.json");
+    private static BankState INSTANCE;
 
-    public static BankState get(MinecraftServer server) {
-        ServerLevel overworld = server.overworld();
-        return overworld.getDataStorage().computeIfAbsent(
-                new Factory<>(BankState::new, BankState::load, null),
-                "grimbral_bank"
-        );
+    public Map<String, Long> goldBalance = new HashMap<>();
+    public Map<String, Long> purpleBalance = new HashMap<>();
+    public Map<String, Long> blackBalance = new HashMap<>();
+    public Map<String, Long> casinoBalance = new HashMap<>();
+
+    public static synchronized BankState get(MinecraftServer server) {
+        if (INSTANCE == null) {
+            INSTANCE = load();
+        }
+        return INSTANCE;
+    }
+
+    private static BankState load() {
+        try {
+            if (Files.exists(FILE)) {
+                BankState loaded = GSON.fromJson(Files.readString(FILE), BankState.class);
+                if (loaded != null) {
+                    if (loaded.goldBalance == null) loaded.goldBalance = new HashMap<>();
+                    if (loaded.purpleBalance == null) loaded.purpleBalance = new HashMap<>();
+                    if (loaded.blackBalance == null) loaded.blackBalance = new HashMap<>();
+                    if (loaded.casinoBalance == null) loaded.casinoBalance = new HashMap<>();
+                    return loaded;
+                }
+            }
+        } catch (Exception ignored) {}
+        return new BankState();
+    }
+
+    public synchronized void save() {
+        try {
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, GSON.toJson(this));
+        } catch (Exception ignored) {}
     }
 
     public long getBalance(UUID player, String type) {
+        String key = player.toString();
         return switch (type) {
-            case "gold" -> goldBalance.getOrDefault(player, 0L);
-            case "purple" -> purpleBalance.getOrDefault(player, 0L);
-            case "black" -> blackBalance.getOrDefault(player, 0L);
-            case "casino" -> casinoBalance.getOrDefault(player, 0L);
+            case "gold" -> goldBalance.getOrDefault(key, 0L);
+            case "purple" -> purpleBalance.getOrDefault(key, 0L);
+            case "black" -> blackBalance.getOrDefault(key, 0L);
+            case "casino" -> casinoBalance.getOrDefault(key, 0L);
             default -> 0L;
         };
     }
 
     public void setBalance(UUID player, String type, long amount) {
-        long val = Math.max(0, amount);
+        String key = player.toString();
+        long val = Math.max(0L, amount);
         switch (type) {
-            case "gold" -> goldBalance.put(player, val);
-            case "purple" -> purpleBalance.put(player, val);
-            case "black" -> blackBalance.put(player, val);
-            case "casino" -> casinoBalance.put(player, val);
+            case "gold" -> goldBalance.put(key, val);
+            case "purple" -> purpleBalance.put(key, val);
+            case "black" -> blackBalance.put(key, val);
+            case "casino" -> casinoBalance.put(key, val);
         }
-        setDirty();
+        save();
     }
 
     public void addBalance(UUID player, String type, long amount) {
@@ -58,35 +87,5 @@ public class BankState extends SavedData {
 
     public long getTotalKiValue(UUID player) {
         return getBalance(player, "gold") + (getBalance(player, "purple") * 100L) + (getBalance(player, "black") * 1000L);
-    }
-
-    public static BankState load(CompoundTag nbt, HolderLookup.Provider provider) {
-        BankState state = new BankState();
-        CompoundTag g = nbt.getCompound("Gold");
-        for (String k : g.getAllKeys()) state.goldBalance.put(UUID.fromString(k), g.getLong(k));
-        CompoundTag p = nbt.getCompound("Purple");
-        for (String k : p.getAllKeys()) state.purpleBalance.put(UUID.fromString(k), p.getLong(k));
-        CompoundTag b = nbt.getCompound("Black");
-        for (String k : b.getAllKeys()) state.blackBalance.put(UUID.fromString(k), b.getLong(k));
-        CompoundTag c = nbt.getCompound("Casino");
-        for (String k : c.getAllKeys()) state.casinoBalance.put(UUID.fromString(k), c.getLong(k));
-        return state;
-    }
-
-    @Override
-    public CompoundTag save(CompoundTag nbt, HolderLookup.Provider provider) {
-        CompoundTag g = new CompoundTag();
-        goldBalance.forEach((k, v) -> g.putLong(k.toString(), v));
-        nbt.put("Gold", g);
-        CompoundTag p = new CompoundTag();
-        purpleBalance.forEach((k, v) -> p.putLong(k.toString(), v));
-        nbt.put("Purple", p);
-        CompoundTag b = new CompoundTag();
-        blackBalance.forEach((k, v) -> b.putLong(k.toString(), v));
-        nbt.put("Black", b);
-        CompoundTag c = new CompoundTag();
-        casinoBalance.forEach((k, v) -> c.putLong(k.toString(), v));
-        nbt.put("Casino", c);
-        return nbt;
     }
 }

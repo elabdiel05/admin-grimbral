@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -16,10 +17,12 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
@@ -29,8 +32,6 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-
-import java.util.List;
 
 public class ExhibidorBlock extends BaseEntityBlock {
     public ExhibidorBlock(Properties properties) {
@@ -59,13 +60,13 @@ public class ExhibidorBlock extends BaseEntityBlock {
 
         // 1. Martillo de Juez en Creativo -> Inicia o cierra subasta
         if (stack.is(AdminGrimbralMod.JUDGE_HAMMER) && sp.isCreative()) {
-            AuctionManager.toggleAuction(sp, pos, be);
+            AuctionManager.handleJudgeHammerClick(sp, (ServerLevel) level, pos);
             return InteractionResult.SUCCESS;
         }
 
         // 2. Shift + Clic derecho en Creativo -> Coloca o retira objeto (si no hay subasta activa)
         if (sp.isShiftKeyDown() && sp.isCreative()) {
-            if (AuctionManager.isAuctioningAt(pos)) {
+            if (AuctionManager.isActive()) {
                 sp.sendOverlayMessage(Component.literal("Cierra la subasta antes de retirar el objeto.").withStyle(ChatFormatting.RED));
                 return InteractionResult.SUCCESS;
             }
@@ -100,25 +101,26 @@ public class ExhibidorBlock extends BaseEntityBlock {
         SimpleContainer preview = new SimpleContainer(27);
         if (isShulker) {
             ItemContainerContents contents = containerItem.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
-            List<ItemStack> items = contents.stream().toList();
-            for (int i = 0; i < Math.min(27, items.size()); i++) {
-                preview.setItem(i, items.get(i).copy());
+            int idx = 0;
+            for (ItemStack item : contents.nonEmptyItems()) {
+                if (idx >= 27) break;
+                preview.setItem(idx++, item.copy());
             }
         } else {
             BundleContents contents = containerItem.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY);
             int idx = 0;
-            for (ItemStack item : contents.items()) {
+            for (ItemStackTemplate tmpl : contents.items()) {
                 if (idx >= 27) break;
-                preview.setItem(idx++, item.copy());
+                preview.setItem(idx++, tmpl.create());
             }
         }
 
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inv, p) -> new ChestMenu(MenuType.GENERIC_9x3, syncId, inv, preview, 3) {
                     @Override
-                    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player clicker) {
-                        // Solo lectura: bloquea cualquier movimiento de items
+                    public void clicked(int slotId, int button, ContainerInput inputType, Player clicker) {
                     }
+
                     @Override
                     public ItemStack quickMoveStack(Player clicker, int index) {
                         return ItemStack.EMPTY;

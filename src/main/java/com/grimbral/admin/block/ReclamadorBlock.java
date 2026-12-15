@@ -41,10 +41,15 @@ public class ReclamadorBlock extends Block {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             if (stack.is(AdminGrimbralMod.KI_MISSION)) {
-                MissionManager mm = MissionManager.get(sp.server);
+                MissionManager mm = MissionManager.get(sp.level().getServer());
                 NonNullList<ItemStack> rewards = mm.getClaimed(sp.getUUID());
                 boolean hasItem = false;
-                for (ItemStack r : rewards) { if (!r.isEmpty()) { hasItem = true; break; } }
+                for (ItemStack r : rewards) {
+                    if (!r.isEmpty()) {
+                        hasItem = true;
+                        break;
+                    }
+                }
 
                 if (hasItem) {
                     stack.shrink(1);
@@ -56,10 +61,11 @@ public class ReclamadorBlock extends Block {
                                 @Override
                                 public void removed(Player closingPlayer) {
                                     super.removed(closingPlayer);
-                                    ServerPlayer csp = (ServerPlayer) closingPlayer;
-                                    NonNullList<ItemStack> rem = NonNullList.withSize(27, ItemStack.EMPTY);
-                                    for (int i = 0; i < 27; i++) rem.set(i, c.getItem(i).copy());
-                                    MissionManager.get(csp.server).setClaimed(csp.getUUID(), rem);
+                                    if (closingPlayer instanceof ServerPlayer csp) {
+                                        NonNullList<ItemStack> rem = NonNullList.withSize(27, ItemStack.EMPTY);
+                                        for (int i = 0; i < 27; i++) rem.set(i, c.getItem(i).copy());
+                                        MissionManager.get(csp.level().getServer()).setClaimed(csp.getUUID(), rem);
+                                    }
                                 }
                             },
                             Component.literal("RECOMPENSA DE MISIÓN")
