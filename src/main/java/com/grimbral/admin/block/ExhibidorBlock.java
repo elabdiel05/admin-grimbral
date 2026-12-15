@@ -102,9 +102,9 @@ public class ExhibidorBlock extends BaseEntityBlock {
         if (isShulker) {
             ItemContainerContents contents = containerItem.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
             int idx = 0;
-            for (ItemStack item : contents.nonEmptyItems()) {
+            for (ItemStackTemplate tmpl : contents.nonEmptyItems()) {
                 if (idx >= 27) break;
-                preview.setItem(idx++, item.copy());
+                preview.setItem(idx++, tmpl.create());
             }
         } else {
             BundleContents contents = containerItem.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY);
